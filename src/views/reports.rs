@@ -737,13 +737,13 @@ impl Reports {
                             )
                             .detail(when(x.gust.map(|g| g.1)), p.ink2),
                             Stat::new(
-                                "Hot days, frosty nights",
+                                "Hot days, frosts",
                                 format!("{}, {}", x.max_hot, x.min_freezing),
                                 p.ink,
                             )
                             .detail(
                                 format!(
-                                    "Highs of {}{} and over, lows {}{} and under",
+                                    "{}{} and over; {}{} and under",
                                     num(Some(a.noaa.thresholds.hot), 0),
                                     u.temp,
                                     num(Some(a.noaa.thresholds.freezing), 0),

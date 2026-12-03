@@ -79,26 +79,26 @@ Added 2026-10-19 at the owner's request. Each report is a page Isobar writes as 
 
 ## M. Ready for 1.0
 Added 2026-12-03, for sharing Isobar with other Cumulus users.
-- [ ] **M1** ★ Find my station: a first-run button that looks for Cumulus MX on the local network (port 8998) and fills in the address. *Build*
-- [ ] **M2** Across the room: a view of its own with the main readings in very large type, for a screen on the far side of the room (the owner's reshaping of a text-size setting). *Build*
-- [ ] **M3** Dates and numbers for other countries: month-first dates and a decimal comma, for Cumulus users outside Australia. *Build*
+- [x] **M1** ★ Find my station: a first-run button that looks for Cumulus MX on the local network (port 8998) and fills in the address. *Build*
+- [x] **M2** Across the room: a view of its own with the main readings in very large type, for a screen on the far side of the room (the owner's reshaping of a text-size setting). *Build*
+- [x] **M3** Dates and numbers for other countries: month-first dates and a decimal comma, for Cumulus users outside Australia. *Build*
 - [ ] **M4** New version check: Settings says when a newer Isobar is on GitHub (one small request a day, can be turned off). A new outside service besides MX and Open-Meteo. *Build*
-- [ ] **M5** Save a chart as a picture: right-click a chart to copy it or save a PNG, for a forum post or a message. *Build*
+- [x] **M5** Save a chart as a picture: right-click a chart to copy it or save a PNG, for a forum post or a message. *Build*
 
 ## N. More from your own data
 Added 2026-12-03.
-- [ ] **N1** ★ Fire danger (indicative): the McArthur forest fire danger index from your temperature, humidity and wind, with a drought factor worked out from your rain, and its category. Clearly marked as not the official rating. *Stored*
-- [ ] **N2** Should I water today? A plain verdict from the last few days' rain, evaporation and the forecast. *Build*
-- [ ] **N3** ★ Tanks: the week ahead: the forecast rain turned into litres caught and the level it would leave. *Build*
-- [ ] **N4** Moon phase and twilight on Now: the moon's phase and first and last light (and golden hour, for photographers). *Build*
-- [ ] **N5** The year on one card: a single picture summing up the year (hottest, coldest, wettest, total rain, records) to save or share. *Stored*
+- [x] **N1** ★ Fire danger (indicative): the McArthur forest fire danger index from your temperature, humidity and wind, with a drought factor worked out from your rain, and its category. Clearly marked as not the official rating. *Stored*
+- [x] **N2** Should I water today? A plain verdict from the last few days' rain, evaporation and the forecast. *Build*
+- [x] **N3** ★ Tanks: the week ahead: the forecast rain turned into litres caught and the level it would leave. *Build*
+- [x] **N4** Moon phase and twilight on Now: the moon's phase and first and last light (and golden hour, for photographers). *Build*
+- [x] **N5** The year on one card: a single picture summing up the year (hottest, coldest, wettest, total rain, records) to save or share. *Stored*
 
 ## O. More from Open-Meteo
 Added 2026-12-03. Free and keyless, like the forecast.
-- [ ] **O1** ★ How good is the forecast here? Keep each day's forecast and score it against what your station recorded; learn the local bias (say, highs 1.5° too warm) and offer to correct the week ahead by it. *Build*
-- [ ] **O2** The long view: Open-Meteo's history back to 1940 for your location, so a station with a few years of records gets a proper 30-year normal and a longer trend to stand beside its own. *Build*
-- [ ] **O3** Sensor check: your readings against the model for your spot, to catch a drifting thermometer, a blocked rain gauge or a sheltered anemometer. On Health. *Build*
-- [ ] **O4** Air quality and smoke: PM2.5 and a smoke outlook (bushfire season), with tomorrow's UV, from Open-Meteo's air-quality forecast. *Build*
+- [x] **O1** ★ How good is the forecast here? Keep each day's forecast and score it against what your station recorded; learn the local bias (say, highs 1.5° too warm) and offer to correct the week ahead by it. *Build*
+- [x] **O2** The long view: Open-Meteo's history back to 1940 for your location, so a station with a few years of records gets a proper 30-year normal and a longer trend to stand beside its own. *Build*
+- [x] **O3** Sensor check: your readings against the model for your spot, to catch a drifting thermometer, a blocked rain gauge or a sheltered anemometer. On Health. *Build*
+- [x] **O4** Air quality and smoke: PM2.5 and a smoke outlook (bushfire season), with tomorrow's UV, from Open-Meteo's air-quality forecast. *Build*
 
 ## P. Further afield
 Added 2026-12-03. Bigger pieces, each with an outside service or more.

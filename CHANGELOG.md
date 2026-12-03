@@ -2,10 +2,27 @@
 
 ## Unreleased
 
+## 0.9.0 – 2026-12-03
+
+For review before 1.0.
+
+- **Find my station (M1):** Settings → Station → Find my station looks for Cumulus MX on port 8998 at every address on the local /24 network and on this computer (48 at a time, a 400 ms knock, then a real `currentdata` request), and lists each one found with its version and temperature; Use this fills in the address. The first-run welcome mentions it.
+- **Across the room (M2):** a view of its own, from the Now header, with the temperature as big as the window allows, feels like, today's high and low, and wind, rain, pressure and humidity tiles, under the clock and date. Scales with the window; Esc or a double-click leaves, F11 fills the screen, and the pointer hides when still. (The owner's reshaping of a text-size setting.)
+- **Dates and numbers for other countries (M3):** Settings → Appearance → Dates (day or month first) and Decimal mark (point or comma, with thousands spaced). Everything on screen follows; reports and the CSV keep the decimal point, with their worded dates in the chosen order.
+- **Pictures of a chart (M5):** right-click any panel with a chart for Copy picture or Save picture… (PNG, starting in the Reports folder): the panel as it looks, cropped from a screenshot of the window once the menu has gone, without the hover read-out.
+- **Fire danger, indicative (N1):** McArthur's FFDI from the station's readings, with Griffiths' drought factor from a Keetch-Byram drought index built from the rain. A Fire danger card on Now (with a detail chart) and a year of it on Seasons, clearly marked as not the official rating.
+- **Should I water today? (N2):** on Seasons, Yes, Hold off or No need from a 25 mm soil bucket over the last 30 days and the next two days' forecast rain.
+- **Tanks: the week ahead (N3):** the forecast's rain through the tank model, a day at a time: caught, used, overflow and level.
+- **Moon and twilight (N4):** a Now card with the moon drawn for the hemisphere, its phase, the next new or full moon, moonrise and moonset, first and last light and the golden hour.
+- **The year on one card (N5):** a Reports choice that lays out the year's headline figures and a monthly chart on one card, to copy or save as a picture.
+- **How good is the forecast here? (O1):** a year of Open-Meteo's day-before forecasts (historical forecast API) scored against the station: the bias on highs and lows, the typical miss, rain days caught and false alarms, and a monthly bias chart. Correct the week ahead takes each month's bias off the forecast.
+- **The long view (O2):** ERA5 from 1940 for the station's spot (Open-Meteo's archive API), adjusted to read like the station, with the trends since 1940 and 1970, the 1991–2020 normals by month beside the station's own, and the station's years drawn on top. Stored in a new `model_days` table, cleared if the location moves.
+- **Sensor check (O3):** on Health, the thermometer, rain gauge and anemometer against the model, the last 60 or 90 days against how the two usually compare.
+- **Air quality and smoke (O4):** on Forecast, PM2.5 now and at its worst in the next 48 hours with Australian hourly bands, PM10 and tomorrow's UV, from Open-Meteo's air-quality API (CAMS).
 - **Start with Windows (Z17):** Settings → Appearance → Start with Windows (Start when I log in on Linux), with a wait of none, 30 seconds, 1, 2 or 5 minutes (1 minute to begin with) so the computer can settle first. An `Isobar` entry in the registry's `Run` key on Windows, an XDG autostart file on Linux, running Isobar with `--start-delay N`; it lives on the computer, not in `settings.json`, so a shared settings folder doesn't spread it. Each start points the entry at the program that's running, so a new version saved elsewhere carries on. A delayed start that finds Isobar already open (opened by hand during the wait) quits quietly; a lock file, `running.lock`, beside `folder.json` tells it.
 - **Fold a page's sections away:** clicking the current page's name in the rail now folds its section list (an arrow shows open or folded), and again brings it back; it used to go back to the page's top.
-
 - **Sections in the side rail (Z16):** the page on screen lists its sections under its name, indented in smaller type; click one to jump to it. A violet mark follows the section in view as you scroll (or stays on the one clicked, for a short last section that can't reach the top), and clicking the page's name again goes back to its top. Found from each panel's heading as the page draws, so new panels join the list without anything else to change. The page list scrolls if a long one doesn't fit a small window.
+
 
 ## 0.8.1 – 2026-12-03
 

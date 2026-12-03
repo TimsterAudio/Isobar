@@ -1031,7 +1031,7 @@ impl Insights {
                 ui,
                 format!(
                     "A weather model's reconstruction of every day since {first} for your spot (ERA5, about 10 km across), set beside your own records. Over the {} days both have, your station ran {} on highs and {} on lows, with {rain_word}, so the model's figures below are adjusted by that much to read like your station.",
-                    l.overlap_days,
+                    format::thousands(l.overlap_days as f64),
                     signed_deg(l.offset_max),
                     signed_deg(l.offset_min),
                 ),

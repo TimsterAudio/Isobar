@@ -329,7 +329,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
     <div class="meta">
       <span>For <b>Windows and Linux</b></span>
       <span>Checked against <b>Cumulus MX 5.1.5</b></span>
-      <span>Guide covers <b>Isobar 0.8.1</b> (3 December 2026)</span>
+      <span>Guide covers <b>Isobar 0.9.0</b> (3 December 2026)</span>
     </div>
   </div>
 
@@ -343,7 +343,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
     <a href="#insights"><b>Insights</b><span>Odd days, records, storms and dry spells.</span></a>
     <a href="#seasons"><b>Seasons</b><span>Water balance, frost, growing warmth and sun.</span></a>
     <a href="#tanks"><b>Tanks</b><span>For houses on rainwater: how long it lasts.</span></a>
-    <a href="#reports"><b>Reports</b><span>NOAA summaries, a month in review, the year's almanac, and CSV.</span></a>
+    <a href="#reports"><b>Reports</b><span>NOAA summaries, a month in review, the year's almanac, the year on one card, and CSV.</span></a>
     <a href="#health"><b>Health</b><span>Is it the weather, or is it the station?</span></a>
     <a href="#settings"><b>Settings</b><span>Your station, tanks, alerts and looks.</span></a>
   </div>
@@ -388,7 +388,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <h2>Connecting your station</h2>
   <ol>
     <li>Open <b>Settings</b>.</li>
-    <li>Enter your <b>Cumulus MX address</b>, for example <code>http://192.168.1.20:8998</code>. It's the same address you type into a browser for the MX dashboard. Port 8998 is the MX default.</li>
+    <li>Enter your <b>Cumulus MX address</b>, for example <code>http://192.168.1.20:8998</code>. It's the same address you type into a browser for the MX dashboard. Port 8998 is the MX default. Don't know it? Press <b>Find my station</b> and Isobar looks for MX on your home network (every address on it, on port 8998), then lists what it found with its version and the temperature; <b>Use this</b> fills in the address. It takes a few seconds. If MX runs on another port, or on another network, type the address in instead.</li>
     <li>If you've put a username and password on the MX interface, fill those in too.</li>
     <li>Press <b>Test connection</b>. You should see something like "Connected. 15.8 °C, 1018.5 hPa, 60% humidity."</li>
     <li>Press <b>Save settings</b> at the bottom. Nothing sticks until you do.</li>
@@ -425,6 +425,9 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <h3>Jumping to a section</h3>
   <p>Most pages are a stack of panels, and Insights alone has a dozen. The page you're on lists its sections under its name in the rail, indented and a little smaller; click one to jump straight to it. A violet mark shows the one you're looking at and follows as you scroll, so the rail doubles as a "you are here" map. Had enough of the list? Click the page's name again and it folds away (the little arrow beside the name turns sideways); click once more to bring it back. Another page opens with its list showing. Now and Reports are one piece each, so they don't list anything.</p>
   <figure class="shot half"><img src="img/rail-sections.webp" alt="The rail with Insights open: its sections listed underneath, Rain intensity marked as the one on screen" loading="lazy"><figcaption>Insights, jumped to Rain intensity.</figcaption></figure>
+  <h3>Pictures of a chart</h3>
+  <p>Right-click any panel with a chart in it, on any page, for <b>Copy picture</b> and <b>Save picture…</b>. The picture is the whole panel, heading, chart, key and notes, exactly as it looks on screen, theme and all. Copy puts it on the clipboard to paste into an email, a message or a document; Save asks where to put a PNG, starting in your Reports folder. Only what's on screen makes it into the picture, so scroll the panel fully into view first; if part of it was off the edge, the note in the corner says so.</p>
+  <figure class="shot half"><img src="img/picture-menu.webp" alt="Right-clicking the temperature chart on History shows Copy picture and Save picture" loading="lazy"><figcaption>Right-click a chart's panel.</figcaption></figure>
   <h3>Folding the rail away</h3>
   <p>Press <b>«</b> beside the Isobar name and the rail folds to a thin strip, giving the charts the whole window. Point at the strip and the rail slides out over the screen; press the pin to keep it open again. Isobar remembers which you prefer.</p>
   <div class="pair">
@@ -449,7 +452,9 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <figure class="shot"><img src="img/themes.webp" alt="The Now screen in Warm paper, High contrast, Night and Blueprint" loading="lazy"><figcaption>Warm paper, High contrast, Night and Blueprint.</figcaption></figure>
   <h3>Units</h3>
   <p>Isobar shows your station's own units unless you pick others in Settings → Appearance → <b>Units</b>: temperature in °C or °F, rain in mm or inches, wind in km/h, m/s, mph or knots, and pressure in hPa, mb, inHg or kPa. Each one can be chosen on its own, so °C with inches of rain is fine if that's how your household thinks. Everything follows, from the big reading to the reports, the forecast and the alert levels. The history stays stored the way MX sends it, so switching back and forth loses nothing.</p>
-  <figure class="shot half"><img src="img/settings-5.webp" alt="Appearance settings: theme, the four unit choices, times, the tray readout, opening the window where you left it, and starting when you log in with a one-minute wait" loading="lazy"></figure>
+  <h3>Dates and numbers</h3>
+  <p>Settings → Appearance → <b>Dates</b> chooses day first (14 Oct 2026) or month first (Oct 14, 2026), and <b>Decimal mark</b> a point (12.5) or a comma (12,5). With a comma, thousands are spaced (12 500 L) rather than marked with a comma, so the two never get muddled. Both follow everywhere on screen, alongside the 24 or 12-hour clock under <b>Times</b>. Reports and the CSV keep the decimal point, because that's what spreadsheets and other programs expect; their dates follow your choice where they're written out in words.</p>
+  <figure class="shot half"><img src="img/settings-5.webp" alt="Appearance settings: theme, the four unit choices, times, dates and the decimal mark, the tray readout, opening the window where you left it, and starting when you log in" loading="lazy"></figure>
 </section>
 
 <!-- ============================================================ now -->
@@ -466,7 +471,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <ul class="legend-list" id="legend"></ul>
 
   <h3>The big reading</h3>
-  <p>The temperature, large enough to read from across the room. Under it:</p>
+  <p>The temperature, large enough to read from the other side of the desk (for the other side of the room, see <a href="#room">Across the room</a> below). Under it:</p>
   <ul>
     <li><b>Trend</b>: how fast it's changing per hour, with a red up-arrow or a blue down-arrow. Grey means steady (under 0.05° an hour).</li>
     <li><b>High and Low</b> since the station's day began, with the times they happened.</li>
@@ -485,7 +490,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <figure class="shot"><img src="img/tray.webp" alt="The tray readout: the temperature in a violet icon by the clock, with a tooltip of wind, rain, humidity and pressure" loading="lazy"><figcaption>The readout by the clock, on a light and a dark taskbar, with its tooltip.</figcaption></figure>
 
   <h3>The cards</h3>
-  <p>Under the thermograph sits a row of instrument cards, each with a 24-hour sparkline along the bottom. With all eight on, they share one row on a wide window and split into two rows of four on a narrower one.</p>
+  <p>Under the thermograph sits a row of instrument cards, each with a 24-hour sparkline along the bottom. With all ten on, they sit in two rows of five on a wide window, and more rows on a narrower one.</p>
   <div class="tbl"><table>
     <thead><tr><th>Card</th><th>Shows</th></tr></thead>
     <tbody>
@@ -497,6 +502,8 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
       <tr><td>Sun</td><td>Solar radiation in W/m², plus a cloudiness gauge: sunshine now against what a clear sky would give at this time of day (Clear 85%+, Hazy 60%+, Cloudy 30%+, otherwise Overcast). UV with its band, sunshine hours today, sunrise, sunset and day length. Hover the sunrise line for moonrise and moonset.</td></tr>
       <tr><td>Indoor</td><td>Inside temperature and humidity, how much warmer or cooler it is than outside, and a sparkline of inside against outside (violet). Only appears if your station reports indoor readings.</td></tr>
       <tr><td>Tanks</td><td>Litres in the tanks, how full, how many days the water lasts with no rain, and the last 30 days caught and overflowed. Appears once tanks are set up.</td></tr>
+      <tr><td>Moon and twilight</td><td>The moon drawn as it looks tonight (turned the right way up for your hemisphere), its phase and how much is lit, and the days to the next new or full moon. Then moonrise and moonset from MX, <b>first light</b> and <b>last light</b> (the sun 6° below the horizon, when there's enough light to see by outside), and the <b>golden hour</b>: when the morning's ends and the evening's starts, with the sun under 6° up and the light low and warm. Worked out from your latitude and longitude; see <a href="#maths">the maths</a>.</td></tr>
+      <tr><td>Fire danger</td><td>An indicative forest fire danger index from your own readings (McArthur's FFDI, the meter rural fire services used for decades), its band from Low–moderate to Catastrophic, the drought factor, and the highest of the last week. Thirty days of daily peaks along the foot, coloured by band. It's a guide to how the weather is shaping up, not the official rating: for warnings and total fire bans, follow your state's fire service.</td></tr>
     </tbody>
   </table></div>
   <p><b>Rearrange them:</b> drag a card by its name. <b>Hide some:</b> Settings → Now screen. Isobar remembers both.</p>
@@ -510,6 +517,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
       <tr><td>Pressure</td><td>3 days</td><td>24 h, 3, 7, 30 days</td><td>Pressure (a front shows up as a long slope)</td></tr>
       <tr><td>Rain</td><td>7 days</td><td>24 h, 7, 30 days, 3 months</td><td>Bars of daily totals; 24 h shows the running total and the rate</td></tr>
       <tr><td>Tanks</td><td>3 months</td><td>30 days, 3 months, 1 year</td><td>Tank level against capacity</td></tr>
+      <tr><td>Fire danger</td><td>3 months</td><td>30 days, 3 months, 1 year</td><td>Daily peak index as bars, with the band edges</td></tr>
       <tr><td>Wind, Humidity, Feels like, Sun, Indoor</td><td>24 hours</td><td>24 h, 3, 7 days</td><td>Average and gust; humidity; feels like against the temperature; solar against clear-sky; inside against outside</td></tr>
     </tbody>
   </table></div>
@@ -519,6 +527,11 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   </div>
   <p>Longer spans come from MX's detailed logs. Until Isobar has fetched those, it shows daily highs and lows from the dayfile instead and says so under the chart.</p>
 
+  <h3 id="room">Across the room</h3>
+  <p>For a screen on the far side of the room, a tablet on the kitchen bench, or a monitor on the wall: <b>Across the room</b>, at the top right of Now, swaps the whole window for the main readings in very large type. The temperature takes as much of the window as it can, with feels like and today's high and low (with their times) beside it, and wind, rain today, pressure and humidity along the bottom, each with a line underneath (the gusts and where it's from, the rain this month or the rate if it's raining, the pressure's tendency, the dew point). The clock, the date and when the last reading came in sit along the top, the last turning amber if the station's gone quiet for five minutes.</p>
+  <p>Everything scales with the window, so it works as well on a small laptop as on a big television. <b>F11</b> fills the whole screen; <b>Esc</b> or a double-click goes back. The pointer and the hint at the bottom hide themselves after a few seconds of stillness, so nothing gets in the way.</p>
+  <figure class="shot"><img src="img/room.webp" alt="Across the room: a huge 15.5°C, feels like, high and low, and wind, rain, pressure and humidity tiles" loading="lazy"><figcaption>Readable from the couch. Possibly from the garden.</figcaption></figure>
+
   <h3>When things go quiet</h3>
   <p>Top right says "Updated 5 s ago" in green. If no reading has arrived for two minutes it turns amber; if MX stops answering it turns red with "Offline" and the reason. If MX is still answering but says the station itself has gone quiet (its "data stopped" flag), it says <b>Station stopped sending</b> in amber, and a desktop alert goes off once. That one usually means the console, its cable or its radio link wants a look, or a fresh set of batteries. If MX can't be reached at all, Now tells you what went wrong and offers to open Settings. Usually the address is wrong, MX isn't running, or the computer running MX has gone to sleep.</p>
 </section>
@@ -526,7 +539,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
 <!-- ============================================================ forecast -->
 <section class="s" id="forecast">
   <h2>Forecast <span class="tag">Screen</span></h2>
-  <p class="lead">Two looks ahead: the coming week from a weather model, and the coming year from your own records.</p>
+  <p class="lead">Looks ahead: the coming week from a weather model, how far to trust it at your place, the air over the next two days, and the coming year from your own records.</p>
   <figure class="shot"><img src="img/forecast-1.webp" alt="The week ahead: seven days and a 48-hour chart" loading="lazy"><figcaption>The week ahead, for the demo station's Sydney.</figcaption></figure>
   <h3>The week ahead</h3>
   <p>Seven days for your station's location from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, a free forecast service that runs the national weather models. For each day:</p>
@@ -540,6 +553,21 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <div class="tip"><b>Model, not mast</b>
     <p>The forecast is for the area around your location as the model sees it, so your gauge and the forecast won't agree to the millimetre. Hills, the coast and your own backyard all make a difference the model can't see.</p>
   </div>
+
+  <figure class="shot"><img src="img/forecast-3.webp" alt="How good is the forecast here: highs and lows bias, rain days caught, and a monthly bias chart" loading="lazy"><figcaption>A year of the model's forecasts against the demo station.</figcaption></figure>
+  <h3>How good is the forecast here?</h3>
+  <p>Every forecast is for an area a few kilometres across, so a valley, the coast or a sheltered yard can sit warmer or cooler than it every day. Isobar fetches the forecasts Open-Meteo made for the last year (each day as forecast the day before) and sets them against what your station recorded:</p>
+  <ul>
+    <li><b>Highs</b> and <b>Lows</b>: the steady lean, such as "0.9° too warm", and how far out a typical day was once that's taken off.</li>
+    <li><b>Rain days forecast</b>: of the days your gauge got 1 mm or more, how many the forecast saw coming.</li>
+    <li><b>Wet or dry called right</b>: how often it got that much right, and the false alarms (forecast wet, stayed dry).</li>
+    <li>A bar for each month: the lean on highs (red) and lows (blue). Many places lean one way in summer and another in winter.</li>
+  </ul>
+  <p><b>Correct the week ahead</b> takes each month's lean off the highs and lows in the week ahead, so the forecast reads like your backyard; press it again to go back to the model's own figures. Isobar needs 30 days of both to say anything, and fetches the past forecasts once a day.</p>
+  <figure class="shot"><img src="img/forecast-4.webp" alt="Air quality and smoke: fine particles now, the worst of the next 48 hours, coarse particles and tomorrow's UV, with a 48-hour chart" loading="lazy"></figure>
+  <h3>Air quality and smoke</h3>
+  <p>The next two days of air from the Copernicus Atmosphere Monitoring Service's model, through Open-Meteo: fine particles (PM2.5, the ones from smoke that get deep into the lungs) now and at their worst, coarse particles (PM10: dust and pollen) and tomorrow's UV index. A line at the top puts it in words, so a smoky day ahead stands out.</p>
+  <p>Fine particles are banded as Australian air-quality sites band hourly readings: <b>good</b> under 25 µg/m³, <b>fair</b> 25 to 50, <b>poor</b> 50 to 100, <b>very poor</b> 100 to 300, and <b>hazardous</b> above. It's a model of the area, not a measurement: smoke from a burn down the road can come and go faster than it shows. Your state's air-quality site has the measured readings.</p>
 
   <figure class="shot"><img src="img/forecast-2.webp" alt="The months ahead: odds for the next 3, 6 and 12 months, the reasons, and a month-by-month table" loading="lazy"><figcaption>The months ahead, from the demo station's eight years.</figcaption></figure>
   <h3>The months ahead</h3>
@@ -629,6 +657,17 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <h3>Temperature trend</h3>
   <p>A bar for each year: how far its average temperature sat above or below your station's normal. Red bars went up, blue went down. Every day is measured against the usual for its own date, so a part year (your first, and this one) doesn't look freezing just because it's missing summer. The panel names the warmest and coolest whole years, and draws a dashed straight line through every year with at least six months on record.</p>
   <p>The line's slope is given in degrees a decade, with a plain verdict: either it's more than the usual swings from year to year, or it's within them and could be chance. With only a handful of years, it's nearly always the second. That's not a dodge; it's what a short record honestly supports. A single El Niño summer can tilt a short line more than a decade of anything else.</p>
+  <figure class="shot"><img src="img/insights-10.webp" alt="The long view: each year's average since 1940 from the model with a fitted line, your station's years on top, and rain each year" loading="lazy"><figcaption>Eighty-odd years for the demo station's spot.</figcaption></figure>
+  <h3>The long view</h3>
+  <p>Your station knows a handful of years. ERA5, the European weather service's reconstruction of the world's weather, knows every day since 1940 for a patch about 10 km across, and Open-Meteo serves it for your spot. Isobar sets the two side by side:</p>
+  <ul>
+    <li><b>The adjustment</b>: over the days both have, how your station differs from the model (it might run 0.8° warmer on highs, or catch 12% more rain). The model's figures are shifted by that much so they read like your station.</li>
+    <li><b>Since 1940</b> and <b>since 1970</b>: the warming, in degrees a decade, from a straight line through each year's average.</li>
+    <li><b>Normal, 1991–2020</b>: the 30-year normal weather services use, for your spot, with a table by month beside your own months.</li>
+    <li><b>Your years</b>: your whole years against that normal, and drawn in violet on top of the model's line.</li>
+    <li>Rain each year, the model's bars with your station's years on top.</li>
+  </ul>
+  <p>It's the context a short record can't give: whether this year was odd for a lifetime, or only odd for the last six years. The model smooths over a hill or a coastline it can't see, which is what the adjustment is for. Isobar fetches the history once (it's a few years at a time, so give it a minute) and adds to it each week.</p>
   <figure class="shot"><img src="img/insights-8.webp" alt="Records set each year: warm records up and cold records down for each year, with a table" loading="lazy"></figure>
   <h3>Records set each year</h3>
   <p>For every date of the year, Isobar finds which year still holds its records: the warmest high, the warmest low, the coolest high and the coldest low. Each year then gets a red bar for the warm records it holds and a blue bar hanging down for the cold ones, with the counts in a table and a "warm less cold" balance.</p>
@@ -651,10 +690,20 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <h2>Seasons <span class="tag">Screen</span></h2>
   <p class="lead">The rhythm of the year: water, frost, warmth and sun. Mostly for gardeners, farmers and people who like knowing when to plant the tomatoes.</p>
   <p>Seasons follow your hemisphere, worked out from your latitude: spring is September to November in the south and March to May in the north.</p>
+  <figure class="shot"><img src="img/seasons-10.webp" alt="Should I water today: yes, the soil is about 20 mm short, with rain and evaporation for the last seven days and the forecast" loading="lazy"></figure>
+  <h3>Should I water today?</h3>
+  <p>A straight answer for the garden: <b>Yes, water today</b>, <b>Hold off</b> (rain is on the way), or <b>No need</b>. Isobar keeps a running account of 25 mm of soil water that roots can reach, filled by rain and emptied by evaporation over the last 30 days, today's rain included. When the soil is less than 8 mm short there's no need. When it's shorter than that, and the forecast for today and tomorrow (counting days with an even chance of rain or better) would put back most of it, hold off. Otherwise water, and the panel says roughly how much: a millimetre is a litre on each square metre.</p>
+  <p>Under the answer: rain and evaporation over the last week, the rain forecast, and how full the soil is. It's a rule of thumb for a garden or a lawn, not a soil probe: sandy soil dries sooner, clay later, pots sooner still, and a tree's roots go a long way further than 25 mm of water.</p>
   <figure class="shot"><img src="img/seasons-1.webp" alt="Water balance chart and the top of the frost panel" loading="lazy"></figure>
   <h3>Water balance</h3>
   <p>Rain less evaporation, as a running total for this month, season or year. Above zero the soil is gaining water; below, it's drying out. The dashed line is normal for this point, the shaded band the range of other years.</p>
   <p>Evaporation (strictly, evapotranspiration: what the ground and plants give back to the air) comes from your station if it records it. If not, Isobar estimates it from each day's high and low temperatures with the Hargreaves method, which needs your latitude. Either way the panel says which.</p>
+  <figure class="shot"><img src="img/seasons-11.webp" alt="Fire danger: a year of daily peak index as bars with the drought factor as a line, and the highest, days high or worse, and the drought factor now" loading="lazy"></figure>
+  <h3>Fire danger</h3>
+  <p>A year of the indicative fire danger index, a bar for each day's peak, with the drought factor as a line on the right-hand scale. Under it: the year's highest, how many days were High (12 or more) or Very high (25 or more), and the drought factor now with the soil dryness behind it. The bands are the ones the old fire danger signs used: Low–moderate, High, Very high, Severe (50), Extreme (75) and Catastrophic (100).</p>
+  <div class="warn"><b>A guide, not the rating</b>
+    <p>Fire services work out the official rating from gridded weather, fuel loads and their own judgement, and since 2022 Australia has used a new scale with four levels. This is the old index from one backyard's thermometer, gauge and anemometer: good for seeing how dry the season is getting and which days were the worst, not for deciding whether to leave. For that, follow your state's fire service.</p>
+  </div>
   <h3>Frost</h3>
   <p>Nights when the low reached 0° or below; switch to 2° to include nights that frost the grass. You get the average first and last frost with the earliest and latest on record, frost nights a year, this year so far, and a calendar with a tick for every frost night on record. The shaded block is the average frost season.</p>
   <div class="warn"><b>Mind the gap</b>
@@ -714,6 +763,9 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
     <li><b>Last 30 days</b>: litres in, used and overflowed.</li>
   </ul>
   <p>Below them, a few sentences: what the roof caught this year, what overflowed, what the house used, and what the year ahead would likely spill.</p>
+  <figure class="shot"><img src="img/tanks-3.webp" alt="The tanks' week ahead: each day's forecast rain, litres caught, used and overflowed, and the level" loading="lazy"></figure>
+  <h3>The week ahead</h3>
+  <p>The forecast's rain run through the tank model, a day at a time: the rain expected and its chance, the litres the roof would catch, the day's use, any overflow, and where the level ends up. A line underneath sums it up. It takes the forecast's rain at face value, so treat a wet day with a 20% chance as the hopeful case. It appears when there's a forecast (a location in Settings) and tanks are set up.</p>
   <h3>The level chart</h3>
   <p>The level day by day, then a year ahead: straight down with no rain (red dashes), and the range of what each past year's rain would do (shaded, the middle one dashed). Overflow shows as bars on the right-hand scale. Choose 3 months, 12 months, everything, or your own dates; an end date after today adds the outlook up to that date.</p>
   <figure class="shot"><img src="img/tanks-2.webp" alt="The yearly tank table" loading="lazy"></figure>
@@ -806,6 +858,9 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
     <figure class="shot"><img src="img/reports-3.webp" alt="The almanac previewed in Isobar" loading="lazy"><figcaption>In Isobar: the headline figures and the firsts and lasts.</figcaption></figure>
     <figure class="shot"><img src="img/report-almanac.webp" alt="The almanac page in a browser, with the month-by-month chart and table" loading="lazy"><figcaption>In the browser: the full page.</figcaption></figure>
   </div>
+  <h3>The year on one card</h3>
+  <p>The year's headline figures on a single card, sized to share: the mean temperature and rain against normal (with the rank for a whole year), the hottest and coldest days, the wettest day, rain days, the strongest gust and the count of hot days and frosts, then a chart of each month's average high and low with its rain, and the first few records set. <b>Copy picture</b> puts it on the clipboard and <b>Save picture…</b> saves it as a PNG, ready for the family group chat or the station's page. It always comes out in the colours of your current theme; Warm paper prints rather nicely.</p>
+  <figure class="shot"><img src="img/reports-5.webp" alt="The year on one card: 2026 so far at the demo station, eight figures and a monthly chart" loading="lazy"><figcaption>The card as saved.</figcaption></figure>
   <h3>Daily history (CSV)</h3>
   <figure class="shot"><img src="img/reports-4.webp" alt="Choosing dates to export the daily history as CSV" loading="lazy"></figure>
   <p>Every day's figures, a row a day, for Excel, LibreOffice or anything that reads CSV. Choose the dates (or tap <b>Everything</b>, <b>This year</b> or <b>Last year</b>) and <b>Save as CSV…</b>. There are 31 columns: highs and lows with their times, the average, rain with the highest rate and wettest hour, the peak gust with its bearing and time, the highest average wind, wind run and the dominant direction, pressure, humidity and dew point ranges, feels like and apparent temperature, sunshine, evapotranspiration, solar, UV and degree days. Each heading carries its unit.</p>
@@ -827,6 +882,14 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   </ul>
   <h3>MX alarms and the rain gauge</h3>
   <p>Any MX alarms that have gone off (sensor contact lost, battery low, spike removed and so on), with what to do about them, then the ones that haven't. <b>Rain gauge last tipped</b> says when the bucket last moved. If it rained and the gauge didn't tip, check the funnel for leaves, dirt or spiders. Spiders love a rain gauge.</p>
+  <h3>Sensor check</h3>
+  <p>Sensors drift slowly: a radiation shield gets dusty, a spider moves into the rain gauge, a tree grows up beside the anemometer. Each one is easy to miss from day to day, so Isobar sets your station against the weather model's reconstruction for your spot (the one behind <a href="#insights">The long view</a>) and looks for a change:</p>
+  <ul>
+    <li><b>Thermometer</b>: the last 60 days' average difference from the model's highs and lows, against the usual difference over the year before. More than 1.5° apart wants a look.</li>
+    <li><b>Rain gauge</b>: the last 90 days' rain as a share of the model's, against the usual share. Under 60% or over 160% of usual wants a look (a blocked funnel shows up as a low share).</li>
+    <li><b>Anemometer</b>: the last 60 days' strongest average winds as a share of the model's, against usual. Under 70% or over 140% wants a look; worn bearings read low.</li>
+  </ul>
+  <p>Green is in line with usual, amber wants a look. It can't see a fault the model shares, and a run of odd weather (a summer of thunderstorms the model missed) can set it off, so take amber as a reason to look, not a verdict. It needs a few months of your records alongside the model's; the model's figures run about a week behind.</p>
   <h3>Daily history</h3>
   <p>Days stored and the range, whether the newest day is up to date, <b>missing days</b> (gaps in the dayfile, as date ranges) and <b>incomplete days</b> (days without temperatures or rain). <b>Download history again</b> fetches everything from MX afresh. Gaps that are also in MX's own dayfile will stay; MX can only send what it recorded.</p>
   <h3>Recent readings and detailed history</h3>
@@ -856,6 +919,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
       <tr><td>Longitude</td><td>Degrees, west negative. With the latitude, it's where the forecast is for.</td></tr>
       <tr><td>Find a town or suburb</td><td>Looks the name up with Open-Meteo and fills in the latitude and longitude for the one you pick. The place name shows on the Forecast screen.</td></tr>
       <tr><td>Test connection</td><td>Asks MX for a reading without saving anything.</td></tr>
+      <tr><td>Find my station</td><td>Looks for Cumulus MX on port 8998 at every address on your home network, and on this computer, and lists each one it finds with its version and the temperature. <b>Use this</b> puts its address in the box above; save to keep it.</td></tr>
     </tbody>
   </table></div>
   <h3>History</h3>
@@ -874,7 +938,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <ul>
     <li><b>Alerts</b>: see <a href="#alerts">Alerts</a>.</li>
     <li><b>Now screen</b>: tick the cards you want. "Put the cards back in the usual order" undoes your dragging.</li>
-    <li><b>Appearance</b>: theme (Match system, Light, Dark, Warm paper, High contrast, Night or Blueprint), units (the station's, or your own for temperature, rain, wind and pressure; see <a href="#around">Finding your way around</a>), times (24-hour 16:52, or 12-hour 4:52 PM), the readout in the system tray (see <a href="#now">Now</a>), whether the window opens where you left it, and starting with the computer after a wait (see <a href="#around">Finding your way around</a>).</li>
+    <li><b>Appearance</b>: theme (Match system, Light, Dark, Warm paper, High contrast, Night or Blueprint), units (the station's, or your own for temperature, rain, wind and pressure; see <a href="#around">Finding your way around</a>), times (24-hour 16:52, or 12-hour 4:52 PM), dates (day or month first) and the decimal mark (see <a href="#around">Dates and numbers</a>), the readout in the system tray (see <a href="#now">Now</a>), whether the window opens where you left it, and starting with the computer after a wait (see <a href="#around">Finding your way around</a>).</li>
     <li><b>Nightly backup</b>: the time each day Isobar writes a safe copy of the history and settings for your backup program, how many copies to keep, and <b>Back up now</b> (see <a href="#storage">Where Isobar keeps things</a>).</li>
     <li><b>Isobar's files</b>: where your settings, history and reports are, and a button to keep them all in one folder you choose (see <a href="#storage">Where Isobar keeps things</a>).</li>
     <li><b>Sharing with another computer</b>: a folder both computers can reach for the settings and the tank record (see <a href="#backup">Backups and a second computer</a>).</li>
@@ -902,7 +966,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
 <!-- ============================================================ data -->
 <section class="s" id="data">
   <h2>Where the data comes from</h2>
-  <p>Everything about your station comes from Cumulus MX's own web interface, the same one its dashboard uses. Isobar only ever reads. The one thing from elsewhere is the week's forecast, from Open-Meteo over the internet; it sends only your location.</p>
+  <p>Everything about your station comes from Cumulus MX's own web interface, the same one its dashboard uses. Isobar only ever reads. Everything else comes from Open-Meteo over the internet, a free weather service: the forecast, past forecasts, the long-term record for your spot and the air quality. Isobar sends it only your latitude and longitude, and only once you've set them.</p>
   <div class="tbl"><table>
     <thead><tr><th>What</th><th>From MX</th><th>How often</th></tr></thead>
     <tbody>
@@ -912,6 +976,10 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
       <tr><td>Detailed history</td><td><code>/api/data/logfile</code>, a month at a time</td><td>Back to the start of your history, newest first; the current month every 10 minutes</td></tr>
       <tr><td>The week ahead</td><td>Open-Meteo, <code>api.open-meteo.com/v1/forecast</code> (not MX)</td><td>Every hour, when there's a location</td></tr>
       <tr><td>Place search</td><td>Open-Meteo, <code>geocoding-api.open-meteo.com</code></td><td>When you press Find</td></tr>
+      <tr><td>Air quality</td><td>Open-Meteo, <code>air-quality-api.open-meteo.com</code> (from CAMS)</td><td>With the forecast, every hour</td></tr>
+      <tr><td>Past forecasts</td><td>Open-Meteo, <code>historical-forecast-api.open-meteo.com</code></td><td>The last year once, then daily</td></tr>
+      <tr><td>The long-term record</td><td>Open-Meteo, <code>archive-api.open-meteo.com</code> (ERA5, since 1940)</td><td>Once, 20 years a step, then weekly</td></tr>
+      <tr><td>Finding your station</td><td>Port 8998 on each address on your network</td><td>When you press Find my station</td></tr>
     </tbody>
   </table></div>
   <p>On top of that, Isobar keeps one live reading a minute itself, so the 24-hour charts work even if MX's graph data isn't available.</p>
@@ -957,6 +1025,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
       <tr><td><code>days</code></td><td>One row per day from the dayfile</td><td>Yes, in seconds</td></tr>
       <tr><td><code>log</code></td><td>MX's detailed logs, at most one reading per 10 minutes</td><td>Yes, over a while</td></tr>
       <tr><td><code>samples</code></td><td>Isobar's own reading a minute, the last 21 days</td><td>Mostly (MX keeps 72 hours of graph data)</td></tr>
+      <tr><td><code>model_days</code></td><td>Open-Meteo's past forecasts and the long-term record for your spot, a row a day</td><td>Yes, from Open-Meteo (and cleared if you move the location)</td></tr>
       <tr><td><code>tank_log</code></td><td>Your imported tank spreadsheet</td><td>No: import the spreadsheet again</td></tr>
       <tr><td><code>meta</code></td><td>Bookkeeping, such as which log months are fetched</td><td>Yes</td></tr>
     </tbody>
@@ -1097,6 +1166,21 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
     <li>The hit rate repeats all this for every past window, using only the other years, and checks whether the next three months came out on the side of normal it said. Because each year is left out of its own test, the score errs slightly low.</li>
   </ul>
 
+  <h3>Fire danger</h3>
+  <p>McArthur's Forest Fire Danger Index, as Noble and others wrote down the Mark 5 meter: FFDI = 2 × e<sup>(−0.45 + 0.987 ln DF − 0.0345 H + 0.0338 T + 0.0234 V)</sup>, with DF the drought factor (0 to 10), H the relative humidity (%), T the temperature (°C) and V the 10-minute average wind (km/h). The day's figure uses its highest temperature, lowest humidity and strongest average wind, which rarely all happen at once, so it leans high; the card's figure uses the reading now. The drought factor comes from Griffiths' formula, from the <b>Keetch-Byram drought index</b> (how many mm of rain it would take to wet the soil, built up day by day from the top temperature and your average yearly rain, and knocked back by rain after the first 5 mm of a run of wet days, which the canopy and litter soak up) and the size and age of rain in the last 20 days. The index starts at 50 mm, so give it a few months of records to settle.</p>
+
+  <h3>Should I water today?</h3>
+  <p>A 25 mm bucket of soil water, starting full 30 days ago. Each day adds its rain (capped at full) and takes its evaporation (your station's, or the Hargreaves estimate). Short = 25 − what's left. Under 8 mm short: no need. Otherwise, if the forecast for today and tomorrow (only days with a 50% chance or more) brings at least 60% of the shortfall, and at least 5 mm: hold off. Otherwise: water about the shortfall.</p>
+
+  <h3>The moon and twilight</h3>
+  <p>The moon's phase is how far it sits ahead of the sun around the sky: 0° new, 90° first quarter, 180° full. Isobar works out both positions from the short series in the Astronomical Almanac and Meeus, good to a fraction of a degree, which puts the phases within an hour or so. The lit share is (1 − cos of that angle) ÷ 2. For the sun's day, solar noon is halfway between MX's sunrise and sunset when it sends them (else it comes from your longitude and the equation of time), and each time is when the sun's centre crosses an altitude: −0.833° for sunrise and sunset (the sun's radius and the air's bending), −6° for first and last light, and +6° for the golden hour.</p>
+
+  <h3>Forecast accuracy and the correction</h3>
+  <p>For each day with both a forecast (made the day before) and a record: the error is forecast − recorded. The bias is the average error; "typically out by" is the average size of the error once the bias is taken off. The correction subtracts each month's bias, or the year's where a month has fewer than ten days scored.</p>
+
+  <h3>The long view's adjustment</h3>
+  <p>Over the days both have, the average difference between your highs and the model's (and the same for lows), and your rain total over the model's. The model's years are shifted by the differences and scaled by the rain ratio. The trend lines are least-squares lines through each whole year's average; the 1991–2020 normal is the average of those years, by month.</p>
+
   <h3>Ten-minute storage</h3>
   <p>Detailed log readings are grouped into 10-minute steps on the clock. Within a step, readings are averaged, except gust and rain rate (the highest is kept) and bearing and the rain totals (the latest is kept). The step is timed at its last reading.</p>
 </section>
@@ -1171,6 +1255,8 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <div class="tbl"><table>
     <thead><tr><th>Date</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td>3 Dec 2026</td><td>Isobar 0.9.0 released, for review before 1.0, with the three changes below.</td></tr>
+      <tr><td>3 Dec 2026</td><td>For Isobar 0.9.0: Find my station; dates and the decimal mark for other countries; pictures of any chart; the year on one card; across the room; Moon and twilight and Fire danger cards on Now; should I water today and fire danger on Seasons; the tanks' week ahead; how good the forecast is here, with a correction, and air quality on Forecast; the long view on Insights; the sensor check on Health. New screenshots of Now, Health and Settings.</td></tr>
       <tr><td>3 Dec 2026</td><td>Start with Windows (or at login on Linux), with a wait; a click on the page's name folds its sections away.</td></tr>
       <tr><td>3 Dec 2026</td><td>Each page's sections listed in the rail, to jump to.</td></tr>
       <tr><td>3 Dec 2026</td><td>The window opens where you left it, with how to start Isobar with the computer. Isobar 0.8.1 released.</td></tr>
@@ -1257,21 +1343,24 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
 
   // Annotated Now screenshot
   const pins = [
-    [18.8, 24.0, "The temperature", "Big enough to read from across the room."],
-    [17.5, 36.1, "Trend", "Change per hour: red rising, blue falling, grey steady."],
-    [18.8, 44.0, "High and low", "Since the station's day began, with times."],
-    [19.4, 52.9, "Feels like, dew point, forecast", "MX's own forecast in italics."],
-    [67.5, 26.7, "The thermograph", "24 hours of temperature (violet), dew point (dashed) and rain since midnight (blue, right scale)."],
-    [88.8, 54.7, "Span buttons", "Under the chart: look further back, 3, 7 or 30 days, rain included."],
-    [16.4, 70.4, "Wind dial", "Speed, direction and gusts. Drag a card's name to move it."],
-    [28.8, 71.9, "Pressure tendency", "Three hours' change in forecasters' words. Amber for a big fall."],
-    [39.1, 75.6, "Storm total", "Rain in the current storm, and when it began."],
-    [50.0, 79.9, "Dew point range and cloud base", "Today's lowest and highest dew point, and where cumulus would form."],
-    [60.6, 71.9, "Feels like card", "Apparent temperature, wind chill, heat index and humidex, with today's extremes."],
-    [93.1, 93.3, "Sparklines", "Every card has 24 hours along its foot. Click a card to put it in the big chart."],
-    [94.4, 5.7, "Last update", "Green when live, amber after two quiet minutes or when the station stops sending, red when MX stops answering."],
-    [4.75, 65.7, "Health dot", "Something on Health wants a look."],
-    [10.1, 5.6, "Fold the rail", "Gives the charts the whole window."]
+    [18.8, 18.9, "The temperature", "Big enough to read from across the desk."],
+    [17.5, 28.5, "Trend", "Change per hour: red rising, blue falling, grey steady."],
+    [18.8, 34.7, "High and low", "Since the station's day began, with times."],
+    [19.4, 41.8, "Feels like, dew point, forecast", "MX's own forecast in italics."],
+    [67.5, 21.1, "The thermograph", "24 hours of temperature (violet), dew point (dashed) and rain since midnight (blue, right scale)."],
+    [88.8, 43.2, "Span buttons", "Under the chart: look further back, 3, 7 or 30 days, rain included."],
+    [16.4, 55.6, "Wind dial", "Speed, direction and gusts. Drag a card's name to move it."],
+    [35.0, 56.7, "Pressure tendency", "Three hours' change in forecasters' words. Amber for a big fall."],
+    [53.8, 58.8, "Storm total", "Rain in the current storm, and when it began."],
+    [68.8, 62.1, "Dew point range and cloud base", "Today's lowest and highest dew point, and where cumulus would form."],
+    [86.3, 58.9, "Feels like card", "Apparent temperature, wind chill, heat index and humidex, with today's extremes."],
+    [21.6, 94.7, "Sparklines", "Every card has 24 hours along its foot. Click a card to put it in the big chart."],
+    [66.1, 78.9, "Moon and twilight", "Tonight's moon, the next new or full moon, first and last light, and the golden hour."],
+    [83.8, 80.0, "Fire danger", "An indicative index from your own readings. Not the official rating."],
+    [93.8, 4.5, "Across the room", "The main readings in very large type, for the far side of the room."],
+    [85.0, 4.5, "Last update", "Green when live, amber after two quiet minutes or when the station stops sending, red when MX stops answering."],
+    [4.75, 51.9, "Health dot", "Something on Health wants a look."],
+    [10.1, 4.5, "Fold the rail", "Gives the charts the whole window."]
   ];
   const annot = $("#annot"), legend = $("#legend");
   function pick(i) {
