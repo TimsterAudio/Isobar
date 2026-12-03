@@ -60,6 +60,9 @@ struct Cache {
 pub struct Health {
     cache: Option<Cache>,
     show_all_gaps: bool,
+    /// The sensor check, for the model's and the history's versions and
+    /// the units.
+    sensors: Option<((u64, u64, String), Option<isobar_core::model::SensorCheck>)>,
 }
 
 /// A status line: a coloured dot, a label, then the words.
@@ -126,8 +129,143 @@ impl Health {
             self.station(ui, snap, settings);
             self.alarms(ui, snap);
         }
+        self.sensors(ui, snap, settings, worker, &p);
         self.history(ui, snap, worker, &p);
         self.recent(ui, snap, &p);
+    }
+
+    /// The station's readings against the weather model's for its spot,
+    /// lately and usually.
+    fn sensors(
+        &mut self,
+        ui: &mut Ui,
+        snap: &Snapshot,
+        settings: &Settings,
+        worker: &Handle,
+        p: &Palette,
+    ) {
+        use isobar_core::model::{self, Verdict};
+        if settings.longitude.is_none() && !snap.demo {
+            return;
+        }
+        let (archive, version) = {
+            let s = worker.lock();
+            (s.model.archive.clone(), s.model.version)
+        };
+        let u = snap.units();
+        let key = (version, snap.days_version, format!("{u:?}"));
+        if self.sensors.as_ref().is_none_or(|c| c.0 != key) {
+            self.sensors = Some((key, model::sensor_check(&snap.days, &archive, &u)));
+        }
+        ui::panel(ui, |ui| {
+            ui::h2(ui, "Sensor check");
+            let Some(c) = self.sensors.as_ref().and_then(|c| c.1.as_ref()) else {
+                ui::muted(ui, "Isobar compares your readings with the weather model's for your spot once it has the model's history from Open-Meteo (see Insights → The long view).");
+                return;
+            };
+            ui::muted(
+                ui,
+                format!(
+                    "Your station against the weather model's figures for your spot, to {}. Every station differs from the model a little, so what counts is a change: the last weeks against how the two usually compare. It can't see a fault the model shares, and a run of unusual weather can set it off, so take a flag as a reason to look, not a verdict.",
+                    format::nice_date(c.to)
+                ),
+            );
+            let level = |v: Verdict| match v {
+                Verdict::Fine => Level::Ok,
+                Verdict::Look => Level::Warn,
+                Verdict::Unknown => Level::Note,
+            };
+            let deg = |v: Option<f64>| {
+                v.map_or("–".into(), |x| format!("{}°", format::signed(Some(x), 1)))
+            };
+            let pct = |v: Option<f64>| {
+                v.map_or("–".into(), |x| {
+                    format!("{}%", format::num(Some(x * 100.0), 0))
+                })
+            };
+            let t = &c.temp;
+            row(
+                ui,
+                p,
+                level(t.verdict),
+                "Thermometer",
+                &match t.verdict {
+                    Verdict::Unknown => {
+                        "Needs a month of recent days and six months before them to compare."
+                            .to_string()
+                    }
+                    v => format!(
+                        "The last {} days averaged {} against the model; usually {}. {}",
+                        model::RECENT_DAYS,
+                        deg(t.recent),
+                        deg(t.usual),
+                        if v == Verdict::Look {
+                            "That's a bigger change than the weather usually makes. Check the radiation shield is clean and shaded, and nothing new (a wall, paving, a heater vent) is near the sensor."
+                        } else {
+                            "In line with usual."
+                        }
+                    ),
+                },
+            );
+            let r = &c.rain;
+            row(
+                ui,
+                p,
+                level(r.verdict),
+                "Rain gauge",
+                &match r.verdict {
+                    Verdict::Unknown => "Needs more rain to judge: at least 30 mm in the model over the last 90 days, and six months before them.".to_string(),
+                    v => format!(
+                        "The last {} days caught {} of the model's rain; usually {}. {}",
+                        model::RECENT_RAIN_DAYS,
+                        pct(r.recent),
+                        pct(r.usual),
+                        if v == Verdict::Look {
+                            if r.recent.unwrap_or(0.0) < r.usual.unwrap_or(0.0) {
+                                "Much less than usual: check the funnel for leaves, spiders or a bird's leavings, and that the bucket tips freely."
+                            } else {
+                                "Much more than usual: check for a sprinkler, a drip from a roof or tree, or a bucket that bounces."
+                            }
+                        } else {
+                            "In line with usual."
+                        }
+                    ),
+                },
+            );
+            let w = &c.wind;
+            row(
+                ui,
+                p,
+                level(w.verdict),
+                "Anemometer",
+                &match w.verdict {
+                    Verdict::Unknown => {
+                        "Needs a month of recent days and six months before them to compare."
+                            .to_string()
+                    }
+                    v => format!(
+                        "The last {} days' strongest winds were {} of the model's; usually {}. {}",
+                        model::RECENT_DAYS,
+                        pct(w.recent),
+                        pct(w.usual),
+                        if v == Verdict::Look {
+                            if w.recent.unwrap_or(0.0) < w.usual.unwrap_or(0.0) {
+                                "Lighter than usual: check the cups spin freely (worn bearings slow them) and that nothing has grown up around the mast."
+                            } else {
+                                "Stronger than usual: worth a look at how the mast is mounted."
+                            }
+                        } else {
+                            "In line with usual."
+                        }
+                    ),
+                },
+            );
+            ui::small(
+                ui,
+                "Model figures from Open-Meteo.com's historical weather data (ERA5), under CC BY 4.0.",
+                p.ink2,
+            );
+        });
     }
 
     fn station(&mut self, ui: &mut Ui, snap: &Snapshot, settings: &Settings) {

@@ -832,15 +832,27 @@ impl eframe::App for IsobarApp {
                                     ),
                                     Route::History => self.history.ui(ui, &snap, &mut go),
                                     Route::Compare => self.compare.ui(ui, &snap, &mut go),
-                                    Route::Insights => {
-                                        self.insights.ui(ui, &snap, &self.settings, &mut go)
-                                    }
-                                    Route::Seasons => {
-                                        self.seasons.ui(ui, &snap, &self.settings, &mut go)
-                                    }
-                                    Route::Tanks => {
-                                        self.tanks.ui(ui, &snap, &self.settings, &mut go)
-                                    }
+                                    Route::Insights => self.insights.ui(
+                                        ui,
+                                        &snap,
+                                        &self.settings,
+                                        &self.worker,
+                                        &mut go,
+                                    ),
+                                    Route::Seasons => self.seasons.ui(
+                                        ui,
+                                        &snap,
+                                        &self.settings,
+                                        &self.worker,
+                                        &mut go,
+                                    ),
+                                    Route::Tanks => self.tanks.ui(
+                                        ui,
+                                        &snap,
+                                        &self.settings,
+                                        &self.worker,
+                                        &mut go,
+                                    ),
                                     Route::Reports => {
                                         let dir = views::reports::folder(self.paths.is_none());
                                         self.reports.ui(ui, &snap, &self.settings, &dir, &mut go)
@@ -874,6 +886,10 @@ impl eframe::App for IsobarApp {
                 from_ms,
                 to_ms,
             });
+        }
+        if let Some(on) = self.forecast.correct.take() {
+            self.settings.forecast_correct = on;
+            let _ = self.store_settings(&self.settings.clone());
         }
         if let Some(order) = self.now.reordered.take() {
             self.settings.set_cards(&order);
@@ -996,6 +1012,8 @@ fn short(name: &str) -> &str {
         "MX alarms and the rain gauge" => "Alarms and rain gauge",
         "Your station's climate" => "Station's climate",
         "How each year compares" => "Each year",
+        "Should I water today?" => "Watering",
+        "How good is the forecast here?" => "Forecast accuracy",
         _ => name,
     }
 }

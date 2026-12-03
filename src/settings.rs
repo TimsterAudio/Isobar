@@ -117,11 +117,13 @@ pub enum NowCard {
     Sun,
     Indoor,
     Tanks,
+    Sky,
+    Fire,
 }
 
 impl NowCard {
     /// The usual order.
-    pub const ALL: [NowCard; 8] = [
+    pub const ALL: [NowCard; 10] = [
         NowCard::Wind,
         NowCard::Pressure,
         NowCard::Rain,
@@ -130,6 +132,8 @@ impl NowCard {
         NowCard::Sun,
         NowCard::Indoor,
         NowCard::Tanks,
+        NowCard::Sky,
+        NowCard::Fire,
     ];
 
     pub fn label(self) -> &'static str {
@@ -142,6 +146,8 @@ impl NowCard {
             NowCard::Sun => "Sun",
             NowCard::Indoor => "Indoor",
             NowCard::Tanks => "Tanks",
+            NowCard::Sky => "Moon and twilight",
+            NowCard::Fire => "Fire danger",
         }
     }
 
@@ -156,6 +162,8 @@ impl NowCard {
             NowCard::Sun => "sun",
             NowCard::Indoor => "indoor",
             NowCard::Tanks => "tanks",
+            NowCard::Sky => "sky",
+            NowCard::Fire => "fire",
         }
     }
 
@@ -208,6 +216,8 @@ pub struct Settings {
     pub tray: bool,
     /// Open the window where it was last left, at the same size.
     pub remember_window: bool,
+    /// Take the forecast's usual bias here off the week ahead.
+    pub forecast_correct: bool,
 }
 
 impl Default for Settings {
@@ -232,6 +242,7 @@ impl Default for Settings {
             units: UnitChoice::default(),
             tray: true,
             remember_window: true,
+            forecast_correct: false,
         }
     }
 }

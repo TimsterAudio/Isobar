@@ -50,6 +50,9 @@ pub struct Insights {
     /// The wind roses by season rather than by year.
     by_season: bool,
     cache: Option<Cache>,
+    /// The long view, for the model's and the history's versions and the
+    /// units.
+    long: Option<((u64, u64, String), Option<isobar_core::model::LongView>)>,
 }
 
 impl Default for Insights {
@@ -59,6 +62,7 @@ impl Default for Insights {
             this_year: false,
             by_season: false,
             cache: None,
+            long: None,
         }
     }
 }
@@ -69,6 +73,7 @@ impl Insights {
         ui: &mut Ui,
         snap: &Snapshot,
         settings: &Settings,
+        worker: &crate::worker::Handle,
         go: &mut Option<Route>,
     ) {
         ui::h1(ui, "Insights");
@@ -169,6 +174,7 @@ impl Insights {
         self.climate(ui, snap, days[0].date, last);
         self.range(ui, snap);
         self.trend(ui, snap);
+        self.long_view(ui, snap, settings, worker, go);
         self.year_records(ui);
         self.wind(ui, last);
         self.gust_factor(ui, snap);
@@ -970,6 +976,250 @@ impl Insights {
         });
     }
 
+    /// The model's history back to 1940 for the station's spot, adjusted to
+    /// the station: a 30-year normal and a long trend.
+    fn long_view(
+        &mut self,
+        ui: &mut Ui,
+        snap: &Snapshot,
+        settings: &Settings,
+        worker: &crate::worker::Handle,
+        go: &mut Option<Route>,
+    ) {
+        use isobar_core::model;
+        let p = Palette::of(ui.ctx());
+        let (archive, version, loading, error) = {
+            let s = worker.lock();
+            (
+                s.model.archive.clone(),
+                s.model.version,
+                s.model.loading,
+                s.model.error.clone(),
+            )
+        };
+        let u = snap.units();
+        let key = (version, snap.days_version, format!("{u:?}"));
+        if self.long.as_ref().is_none_or(|l| l.0 != key) {
+            self.long = Some((key, model::long_view(&snap.days, &archive, &u)));
+        }
+        ui::panel(ui, |ui| {
+            ui::h2(ui, "The long view");
+            let Some(l) = self.long.as_ref().and_then(|l| l.1.as_ref()) else {
+                if settings.longitude.is_none() {
+                    ui::muted(ui, "With your station's location in Settings → Station, Isobar fetches the weather model's history for your spot back to 1940, for a proper 30-year normal and a longer trend beside your own records.");
+                    if ui::button(ui, "Open settings", ui::Kind::Secondary).clicked() {
+                        *go = Some(Route::Settings);
+                    }
+                } else if let Some(e) = error {
+                    ui::muted(ui, e);
+                } else if loading || archive.is_empty() {
+                    ui::muted(ui, "Fetching the weather model's history for your spot back to 1940 from Open-Meteo. It's a big download, a minute or so the first time…");
+                } else {
+                    ui::muted(ui, "Not enough of the model's history for your spot yet.");
+                }
+                return;
+            };
+            let first = l.years.first().map_or(1940, |y| y.year);
+            let rain_word = if l.rain_ratio > 1.005 {
+                format!("{}% more rain", num(Some((l.rain_ratio - 1.0) * 100.0), 0))
+            } else if l.rain_ratio < 0.995 {
+                format!("{}% less rain", num(Some((1.0 - l.rain_ratio) * 100.0), 0))
+            } else {
+                "the same rain".into()
+            };
+            ui::muted(
+                ui,
+                format!(
+                    "A weather model's reconstruction of every day since {first} for your spot (ERA5, about 10 km across), set beside your own records. Over the {} days both have, your station ran {} on highs and {} on lows, with {rain_word}, so the model's figures below are adjusted by that much to read like your station.",
+                    l.overlap_days,
+                    signed_deg(l.offset_max),
+                    signed_deg(l.offset_min),
+                ),
+            );
+            let normal_mean: Vec<f64> = l
+                .normals
+                .iter()
+                .filter_map(|n| Some((n.max? + n.min?) / 2.0))
+                .collect();
+            let normal = (normal_mean.len() == 12).then(|| normal_mean.iter().sum::<f64>() / 12.0);
+            let normal_rain: Option<f64> = l.normals.iter().map(|n| n.rain).sum();
+            let mine: Vec<f64> = l.years.iter().filter_map(|y| y.station_mean).collect();
+            let mine_mean =
+                (!mine.is_empty()).then(|| mine.iter().sum::<f64>() / mine.len() as f64);
+            let trend = |v: Option<f64>| {
+                v.map_or("–".into(), |t| {
+                    format!("{}° a decade", signed(Some(t), 2))
+                })
+            };
+            ui::stats(
+                ui,
+                &[
+                    ui::Stat::new(format!("Since {first}"), trend(l.trend_all), p.heat)
+                        .detail("Straight-line fit through each year", p.ink2),
+                    ui::Stat::new("Since 1970", trend(l.trend_recent), p.heat)
+                        .detail("The faster recent warming", p.ink2),
+                    ui::Stat::new(
+                        "Normal, 1991–2020",
+                        format!("{}{}", num(normal, 1), u.temp),
+                        p.ink,
+                    )
+                    .detail(
+                        format!("{} {} of rain a year", num(normal_rain, 0), u.rain),
+                        p.ink2,
+                    ),
+                    ui::Stat::new(
+                        "Your years",
+                        mine_mean.zip(normal).map_or("–".into(), |(m, n)| {
+                            format!("{}°", signed(Some(m - n), 1))
+                        }),
+                        p.trace,
+                    )
+                    .detail(
+                        format!("Against that normal, over {} whole years", mine.len()),
+                        p.ink2,
+                    ),
+                ],
+            );
+            // Each year's mean temperature, the model's and the station's.
+            let xs: Vec<f64> = l.years.iter().map(|y| y.year as f64).collect();
+            let pts: Vec<(f64, f64)> = l.years.iter().map(|y| (y.year as f64, y.mean)).collect();
+            let n = pts.len() as f64;
+            let (mx, my) = (
+                pts.iter().map(|q| q.0).sum::<f64>() / n,
+                pts.iter().map(|q| q.1).sum::<f64>() / n,
+            );
+            let fit: Vec<Option<f64>> = l
+                .trend_all
+                .map(|t| xs.iter().map(|x| Some(my + t / 10.0 * (x - mx))).collect())
+                .unwrap_or_default();
+            let mut chart = Chart::new(
+                "long-temp",
+                220.0,
+                xs.clone(),
+                XAxis::Index {
+                    splits: None,
+                    label: Box::new(|x| format!("{}", x.round() as i64)),
+                },
+            )
+            .series(
+                Series::line(
+                    "Model, adjusted",
+                    l.years.iter().map(|y| Some(y.mean)).collect(),
+                    p.ink2,
+                )
+                .width(1.5)
+                .no_points()
+                .unit(&u.temp, 1),
+            )
+            .series(
+                Series::line(
+                    "Your station",
+                    l.years.iter().map(|y| y.station_mean).collect(),
+                    p.trace,
+                )
+                .width(2.5)
+                .unit(&u.temp, 1),
+            )
+            .title(|x| format!("{}", x.round() as i64));
+            if !fit.is_empty() {
+                chart = chart.series(
+                    Series::line("Fitted line", fit, p.heat)
+                        .dashed()
+                        .width(1.5)
+                        .no_points()
+                        .unit(&u.temp, 1),
+                );
+            }
+            chart.show(ui);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 16.0;
+                ui::key(
+                    ui,
+                    "Each year's average, from the model",
+                    p.ink2,
+                    ui::KeyMark::Line,
+                );
+                ui::key(ui, "Your station's whole years", p.trace, ui::KeyMark::Line);
+                ui::key(ui, "Fitted line", p.heat, ui::KeyMark::Dashed);
+            });
+            Chart::new(
+                "long-rain",
+                160.0,
+                xs,
+                XAxis::Index {
+                    splits: None,
+                    label: Box::new(|x| format!("{}", x.round() as i64)),
+                },
+            )
+            .series(
+                Series::line(
+                    "Model, adjusted",
+                    l.years.iter().map(|y| Some(y.rain)).collect(),
+                    crate::theme::alpha(p.rain, 0.6),
+                )
+                .bars()
+                .unit(format!(" {}", u.rain), 0),
+            )
+            .series(
+                Series::line(
+                    "Your station",
+                    l.years.iter().map(|y| y.station_rain).collect(),
+                    p.trace,
+                )
+                .width(2.0)
+                .unit(format!(" {}", u.rain), 0),
+            )
+            .left_from_zero()
+            .title(|x| format!("{}", x.round() as i64))
+            .show(ui);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 16.0;
+                ui::key(
+                    ui,
+                    "Each year's rain, from the model",
+                    p.rain,
+                    ui::KeyMark::Square,
+                );
+                ui::key(ui, "Your station's", p.trace, ui::KeyMark::Line);
+            });
+            // The month-by-month normals beside the station's own.
+            let mut rows = Vec::new();
+            for (k, (n, s)) in l.normals.iter().zip(l.station_normals.iter()).enumerate() {
+                rows.push(vec![
+                    cell(format::MONTHS_LONG[k]).strong(),
+                    cell(num(n.max, 1)).color(p.heat),
+                    cell(num(n.min, 1)).color(p.cold),
+                    cell(num(n.rain, 0)).color(p.rain),
+                    cell(num(s.max, 1)).color(p.ink2),
+                    cell(num(s.min, 1)).color(p.ink2),
+                    cell(num(s.rain, 0)).color(p.ink2),
+                ]);
+            }
+            ui::table(
+                ui,
+                &[
+                    col("Month", 130.0, false),
+                    col("Normal high", 0.0, true),
+                    col("Normal low", 0.0, true),
+                    col("Normal rain", 0.0, true),
+                    col("Your high", 0.0, true),
+                    col("Your low", 0.0, true),
+                    col("Your rain", 0.0, true),
+                ],
+                &rows,
+                14.0,
+            );
+            ui::small(
+                ui,
+                format!(
+                    "Normals are the 1991–2020 averages, the standard 30 years weather services use. Yours are from every year on record. A model blurs a valley, a hilltop or the coast, and its rain is spread over its grid square, so the adjustment matters more than the exact figures. Historical weather data by Open-Meteo.com (ERA5 from the Copernicus Climate Change Service), under CC BY 4.0. Temperatures in {}, rain in {}.",
+                    u.temp, u.rain
+                ),
+                p.ink2,
+            );
+        });
+    }
+
     fn range(&self, ui: &mut Ui, snap: &Snapshot) {
         let p = Palette::of(ui.ctx());
         let Some(c) = self.cache.as_ref() else { return };
@@ -1402,4 +1652,9 @@ fn min_average(wind_unit: &str) -> f64 {
         "kts" | "kt" | "knots" => 5.0,
         _ => 10.0,
     }
+}
+
+/// "+1.2°" or "−0.4°".
+fn signed_deg(v: f64) -> String {
+    format!("{}°", signed(Some(v), 1))
 }

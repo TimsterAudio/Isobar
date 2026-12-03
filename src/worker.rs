@@ -11,6 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 use chrono::{Datelike, NaiveDate, TimeZone};
 use eframe::egui;
 use isobar_core::logfile::{self, BurstYear, Fall24};
+use isobar_core::model::{self, ModelDay};
 use isobar_core::tanks::{self, LogDay};
 use isobar_core::{dayfile, demo, DayRecord, LiveReading, MxClient, Store};
 
@@ -110,7 +111,31 @@ pub struct Shared {
     pub forecast: ForecastState,
     /// When the forecast was last asked for (Unix ms).
     pub forecast_tried: i64,
+    /// The air-quality forecast from Open-Meteo.
+    pub air: AirState,
+    /// The weather model's days for the station's spot.
+    pub model: ModelState,
+    /// Model days fetched on a side thread, for the worker to store.
+    model_inbox: Vec<(&'static str, Vec<ModelDay>)>,
     pub backup: BackupState,
+}
+
+#[derive(Default, Clone)]
+pub struct AirState {
+    pub data: Option<Arc<isobar_core::model::Air>>,
+    pub error: Option<String>,
+}
+
+/// The model's history back to 1940 (`archive`) and its forecasts for the
+/// last year's days (`past`), in metric units, with a count bumped when
+/// either changes.
+#[derive(Default, Clone)]
+pub struct ModelState {
+    pub archive: Arc<Vec<ModelDay>>,
+    pub past: Arc<Vec<ModelDay>>,
+    pub version: u64,
+    pub error: Option<String>,
+    pub loading: bool,
 }
 
 /// The nightly backup: the last one made, and how the latest try went.
@@ -220,6 +245,8 @@ struct Worker {
     backup_failed_at: std::cell::Cell<Option<Instant>>,
     /// When the shared tank record was last looked at.
     tank_checked: Option<Instant>,
+    /// When the model's days were last asked for.
+    model_tried: Option<Instant>,
 }
 
 impl Worker {
@@ -241,6 +268,7 @@ impl Worker {
             log_summary_dirty: true,
             backup_failed_at: std::cell::Cell::new(None),
             tank_checked: None,
+            model_tried: None,
         };
         let last_backup = w
             .store
@@ -285,6 +313,7 @@ impl Worker {
             let _ = w.store.meta_set("log_step", "600");
         }
         w.refresh_log_summary();
+        w.reload_model();
         w
     }
 
@@ -700,6 +729,120 @@ impl Worker {
                 }
             }
             ctx.request_repaint();
+            let base = std::env::var("ISOBAR_AIR_URL").unwrap_or_else(|_| model::AIR_URL.into());
+            let got = model::fetch_air(&base, lat, lon, now_ms());
+            {
+                let mut s = h.lock();
+                match got {
+                    Ok(a) => {
+                        s.air.data = Some(Arc::new(a));
+                        s.air.error = None;
+                    }
+                    Err(e) => {
+                        s.air.error = Some(format!("Couldn't get the air-quality forecast: {e}"))
+                    }
+                }
+            }
+            ctx.request_repaint();
+        });
+    }
+
+    fn reload_model(&self) {
+        let archive = self.store.model_days("archive").unwrap_or_default();
+        let past = self.store.model_days("forecast").unwrap_or_default();
+        self.update(|s| {
+            s.model.archive = Arc::new(archive);
+            s.model.past = Arc::new(past);
+            s.model.version += 1;
+        });
+    }
+
+    /// Keep the model's days for the station's spot: its history back to
+    /// 1940, topped up weekly, and its forecasts for the last year's days,
+    /// topped up daily. Fetched on a side thread; stored here when they
+    /// arrive.
+    fn model_sync(&mut self) {
+        let inbox = std::mem::take(&mut self.h.lock().model_inbox);
+        if !inbox.is_empty() {
+            for (source, days) in &inbox {
+                let _ = self.store.upsert_model(source, days);
+            }
+            self.reload_model();
+        }
+        let (Some(lat), Some(lon)) = (self.settings.latitude, self.settings.longitude) else {
+            return;
+        };
+        let place = format!("{lat:.2},{lon:.2}");
+        if self.store.meta_get("model_place").ok().flatten().as_deref() != Some(place.as_str()) {
+            let _ = self.store.clear_model();
+            let _ = self.store.meta_set("model_place", &place);
+            self.reload_model();
+            self.model_tried = None;
+        }
+        if self.h.lock().model.loading
+            || self
+                .model_tried
+                .is_some_and(|t| t.elapsed() < Duration::from_secs(6 * 3600))
+        {
+            return;
+        }
+        let today = chrono::Local::now().date_naive();
+        let (archive_last, past_last) = {
+            let s = self.h.lock();
+            (
+                s.model.archive.last().map(|d| d.date),
+                s.model.past.last().map(|d| d.date),
+            )
+        };
+        let archive_end = today - chrono::Duration::days(model::ARCHIVE_LAG_DAYS);
+        let archive_from =
+            archive_last.map_or(model::archive_start(), |d| d + chrono::Duration::days(1));
+        let want_archive = (archive_end - archive_from).num_days() >= 7;
+        let yesterday = today - chrono::Duration::days(1);
+        let past_from = past_last
+            .map(|d| d + chrono::Duration::days(1))
+            .unwrap_or(today - chrono::Duration::days(365))
+            .max(today - chrono::Duration::days(365));
+        let want_past = past_from <= yesterday;
+        if !want_archive && !want_past {
+            return;
+        }
+        self.model_tried = Some(Instant::now());
+        self.update(|s| s.model.loading = true);
+        let (h, ctx) = (self.h.clone(), self.ctx.clone());
+        std::thread::spawn(move || {
+            let mut error = None;
+            if want_past {
+                let base = std::env::var("ISOBAR_PAST_FORECAST_URL")
+                    .unwrap_or_else(|_| model::PAST_FORECAST_URL.into());
+                match model::fetch_days(&base, lat, lon, past_from, yesterday) {
+                    Ok(d) => h.lock().model_inbox.push(("forecast", d)),
+                    Err(e) => error = Some(format!("Couldn't get the past forecasts: {e}")),
+                }
+            }
+            if want_archive {
+                let base = std::env::var("ISOBAR_ARCHIVE_URL")
+                    .unwrap_or_else(|_| model::ARCHIVE_URL.into());
+                // Twenty years a request keeps each reply a reasonable size.
+                let mut from = archive_from;
+                while from <= archive_end {
+                    let to = (from + chrono::Duration::days(365 * 20)).min(archive_end);
+                    match model::fetch_days(&base, lat, lon, from, to) {
+                        Ok(d) => h.lock().model_inbox.push(("archive", d)),
+                        Err(e) => {
+                            error = Some(format!("Couldn't get the history for your spot: {e}"));
+                            break;
+                        }
+                    }
+                    from = to + chrono::Duration::days(1);
+                }
+            }
+            {
+                let mut s = h.lock();
+                s.model.loading = false;
+                s.model.error = error;
+            }
+            ctx.request_repaint();
         });
     }
 
@@ -832,6 +975,7 @@ impl Worker {
 
     fn tick(&mut self) -> Duration {
         self.forecast(false);
+        self.model_sync();
         self.backup(false);
         self.check_shared_tanks();
         if !self.settings.has_station() {
@@ -1111,6 +1255,7 @@ fn trim_samples(samples: &mut Samples, now_ms: i64) {
 /// seconds.
 fn run_demo(h: Handle, ctx: egui::Context, rx: Receiver<Cmd>) {
     let days = demo::days();
+    let (archive, past) = (demo::archive(&days), demo::past_forecast(&days));
     // A month of readings for the chart on Now to look back over; the last
     // day of it is the live samples.
     let month = demo::samples_for(now_ms(), 30);
@@ -1124,6 +1269,10 @@ fn run_demo(h: Handle, ctx: egui::Context, rx: Receiver<Cmd>) {
         s.days_version += 1;
         s.samples = Arc::new(samples.clone());
         s.forecast.data = Some(Arc::new(demo::forecast(now_ms())));
+        s.air.data = Some(Arc::new(demo::air(now_ms())));
+        s.model.archive = Arc::new(archive);
+        s.model.past = Arc::new(past);
+        s.model.version += 1;
         s.log_summary = Arc::new(LogSummary {
             indoor: match (month.get("intemp"), month.get("temp")) {
                 (Some(i), Some(o)) => isobar_core::indoor::indoor_summary(i, o),

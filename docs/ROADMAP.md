@@ -4,9 +4,9 @@ Everything that could be added, from the data the owner's Cumulus MX 5.1.5 stati
 
 ## Decisions so far (2026-12-03)
 
-- **Yes:** A1, A2, A3, B1, B2, B3, B4, B5, B6, B7, B8, C1, D1, D2, D3, D4, E1, E2, E3, F1, F2, G1, G2, H1, H2, H3, I1, I2, J1, J2, J3, K1, K3, K4, K5, L1, L2, L3, L4, L5, Z1, Z2, Z3, Z4, Z5, Z6, Z7, Z8, Z10, Z11, Z12, Z13, Z14, Z15, Z16, Z17
+- **Yes:** A1, A2, A3, B1, B2, B3, B4, B5, B6, B7, B8, C1, D1, D2, D3, D4, E1, E2, E3, F1, F2, G1, G2, H1, H2, H3, I1, I2, J1, J2, J3, K1, K3, K4, K5, L1, L2, L3, L4, L5, Z1, Z2, Z3, Z4, Z5, Z6, Z7, Z8, Z10, Z11, Z12, Z13, Z14, Z15, Z16, Z17, M1, M2, M3, M5, N1, N2, N3, N4, N5, O1, O2, O3, O4 (for 0.9.0, to review before 1.0)
 - **No:** Z9 (the name stays)
-- **Undecided:** M1–M5, N1–N5, O1–O4, P1–P4 (added 2026-12-03)
+- **Undecided:** M4, P1–P4 (added 2026-12-03)
 
 Tags: **Stored** is already in the local history (no new downloading), **Live** is sent by MX in `currentdata` but not read yet (add it to `LiveReading` in `crates/isobar-core/src/live.rs` and check it against the fixture), **Build** is worked out by Isobar. ★ marks a suggested starting point.
 
@@ -80,7 +80,7 @@ Added 2026-10-19 at the owner's request. Each report is a page Isobar writes as 
 ## M. Ready for 1.0
 Added 2026-12-03, for sharing Isobar with other Cumulus users.
 - [ ] **M1** ★ Find my station: a first-run button that looks for Cumulus MX on the local network (port 8998) and fills in the address. *Build*
-- [ ] **M2** Text size: a setting to make everything larger or smaller, for a screen across the room or tired eyes. *Build*
+- [ ] **M2** Across the room: a view of its own with the main readings in very large type, for a screen on the far side of the room (the owner's reshaping of a text-size setting). *Build*
 - [ ] **M3** Dates and numbers for other countries: month-first dates and a decimal comma, for Cumulus users outside Australia. *Build*
 - [ ] **M4** New version check: Settings says when a newer Isobar is on GitHub (one small request a day, can be turned off). A new outside service besides MX and Open-Meteo. *Build*
 - [ ] **M5** Save a chart as a picture: right-click a chart to copy it or save a PNG, for a forum post or a message. *Build*

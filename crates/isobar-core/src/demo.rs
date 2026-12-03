@@ -290,6 +290,122 @@ pub fn forecast(now_ms: i64) -> crate::forecast::Forecast {
     }
 }
 
+/// The model's history for the demo station: its own days, a little
+/// smoothed and offset as a 10 km grid would be, back to 1940 by borrowing
+/// the station's years and cooling them by a warming trend.
+pub fn archive(days: &[DayRecord]) -> Vec<crate::model::ModelDay> {
+    use crate::model::{archive_start, ModelDay, ARCHIVE_LAG_DAYS};
+    let mut r = Rng(7);
+    let by_date: BTreeMap<NaiveDate, &DayRecord> = days.iter().map(|d| (d.date, d)).collect();
+    let Some(first) = days.first().map(|d| d.date) else {
+        return Vec::new();
+    };
+    let end = Local::now().date_naive() - Duration::days(ARCHIVE_LAG_DAYS);
+    let full_years: Vec<i32> = (first.year() + 1..end.year()).collect();
+    let mut out = Vec::new();
+    let mut d = archive_start();
+    let mut year_shift = 0.0;
+    while d <= end {
+        if d.ordinal() == 1 {
+            year_shift = r.gauss() * 0.35;
+        }
+        let (src, cool) = match by_date.get(&d) {
+            Some(x) => (Some(*x), 0.0),
+            None if d < first && !full_years.is_empty() => {
+                let y = full_years[(d.year() as usize) % full_years.len()];
+                let back = d
+                    .with_year(y)
+                    .or_else(|| d.with_day(28).and_then(|x| x.with_year(y)));
+                (
+                    back.and_then(|b| by_date.get(&b).copied()),
+                    0.016 * (first.year() - d.year()) as f64 - year_shift,
+                )
+            }
+            None => (None, 0.0),
+        };
+        if let Some(x) = src {
+            out.push(ModelDay {
+                date: d,
+                max: x.temp_max.map(|v| round1(v - 0.8 - cool + r.gauss() * 1.1)),
+                min: x.temp_min.map(|v| round1(v + 0.9 - cool + r.gauss() * 0.9)),
+                rain: x
+                    .rain
+                    .map(|v| round1((v * (0.75 + r.next() * 0.3)).max(0.0))),
+                wind: x.wind_avg_max.map(|v| round1(v * 1.3 + r.gauss() * 3.0)),
+            });
+        }
+        d += Duration::days(1);
+    }
+    out
+}
+
+/// What the model forecast a day ahead for the demo station's last year:
+/// highs a little warm, especially in summer, and a few false alarms.
+pub fn past_forecast(days: &[DayRecord]) -> Vec<crate::model::ModelDay> {
+    let mut r = Rng(11);
+    let from = days.len().saturating_sub(365);
+    days[from..]
+        .iter()
+        .map(|x| {
+            let season = (TAU * (x.date.ordinal() as f64 - 20.0) / 365.25).cos();
+            let wet = x.rain.unwrap_or(0.0) >= 1.0;
+            let rain = if wet {
+                if r.next() < 0.8 {
+                    x.rain.unwrap_or(0.0) * (0.5 + r.next())
+                } else {
+                    0.0
+                }
+            } else if r.next() < 0.12 {
+                1.0 + r.next() * 3.0
+            } else {
+                0.0
+            };
+            crate::model::ModelDay {
+                date: x.date,
+                max: x
+                    .temp_max
+                    .map(|v| round1(v + 1.0 + 0.6 * season + r.gauss() * 1.6)),
+                min: x.temp_min.map(|v| round1(v - 0.5 + r.gauss() * 1.3)),
+                rain: Some(round1(rain)),
+                wind: x.wind_avg_max.map(|v| round1(v * 1.3)),
+            }
+        })
+        .collect()
+}
+
+/// A made-up air-quality forecast: clean air, with some smoke drifting in
+/// tomorrow afternoon from a burn-off.
+pub fn air(now_ms: i64) -> crate::model::Air {
+    use crate::model::{Air, AirHour};
+    let offset = Local
+        .timestamp_millis_opt(now_ms)
+        .single()
+        .map_or(0, |t| t.offset().local_minus_utc() as i64);
+    let midnight = (now_ms / 1000 + offset).div_euclid(86_400) * 86_400 - offset;
+    let start = midnight - 86_400;
+    let hours = (0..96)
+        .map(|k| {
+            let ts = (start + k * 3600) * 1000;
+            let h = (k % 24) as f64;
+            let sun = ((h - 6.0) / 13.0 * PI).sin().max(0.0);
+            // Hours since 3 pm tomorrow.
+            let smoke = (k as f64 - 63.0) / 5.0;
+            let pm25 = 6.0 + 2.0 * (h / 24.0 * TAU).cos() + 34.0 * (-smoke * smoke).exp();
+            AirHour {
+                ts,
+                pm2_5: Some(round1(pm25)),
+                pm10: Some(round1(pm25 * 1.6 + 4.0)),
+                uv: Some(round1(sun * (8.5 + (k / 24) as f64 * 0.8))),
+            }
+        })
+        .collect();
+    Air {
+        fetched_at: now_ms - 12 * 60_000,
+        utc_offset: offset,
+        hours,
+    }
+}
+
 /// "2026-10-12 02:02" in local time, as MX writes its last rain tip.
 fn local_iso(ms: i64) -> String {
     Local
@@ -432,5 +548,29 @@ mod tests {
         let s = samples(1_700_000_000_000);
         assert_eq!(s["temp"].len(), 24 * 12 + 1);
         assert!(live(&s, 1_700_000_000_000, 0.0).looks_valid());
+    }
+
+    #[test]
+    fn demo_model_data() {
+        let d = days();
+        let a = archive(&d);
+        assert_eq!(a[0].date, crate::model::archive_start());
+        let u = Units::default();
+        let l = crate::model::long_view(&d, &a, &u).unwrap();
+        assert!(l.years.len() > 80);
+        assert!(l.trend_all.unwrap() > 0.05, "{:?}", l.trend_all);
+        let c = crate::model::sensor_check(&d, &a, &u).unwrap();
+        assert_eq!(c.temp.verdict, crate::model::Verdict::Fine);
+        assert_eq!(c.rain.verdict, crate::model::Verdict::Fine);
+        assert_eq!(c.wind.verdict, crate::model::Verdict::Fine);
+        let s = crate::model::skill(&d, &past_forecast(&d), &u).unwrap();
+        assert!(s.max_bias > 0.5 && s.max_bias < 1.6, "{}", s.max_bias);
+        let air = air(1_764_766_800_000);
+        assert_eq!(air.hours.len(), 96);
+        assert!(air.peak(1_764_766_800_000, 48).unwrap().pm2_5.unwrap() > 25.0);
+        // Fire danger and watering work on the demo.
+        let f = crate::fire::history(&d, &u);
+        assert!(f.iter().filter_map(|x| x.ffdi).any(|x| x > 25.0));
+        assert!(seasons::watering(&d, None, &u, None, &[]).is_some());
     }
 }

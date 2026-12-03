@@ -287,6 +287,7 @@ impl Draft {
             tray: self.tray,
             remember_window: self.remember_window,
             rail_pinned: base.rail_pinned,
+            forecast_correct: base.forecast_correct,
             latitude,
             longitude,
             place: opt(&self.place),
@@ -1341,6 +1342,7 @@ impl SettingsView {
                     let note = match card {
                         NowCard::Indoor => " (when the station has indoor readings)",
                         NowCard::Tanks => " (once tanks are set up)",
+                        NowCard::Fire => " (indicative, from your own readings)",
                         _ => "",
                     };
                     if ui

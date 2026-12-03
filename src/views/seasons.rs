@@ -157,6 +157,10 @@ struct Cache {
     sun: Option<Sun>,
     comfort: Option<se::Comfort>,
     degrees: Degrees,
+    fire: Vec<isobar_core::fire::FireDay>,
+    /// The latitude to estimate evaporation at, when the station doesn't
+    /// record it.
+    estimate_at: Option<f64>,
 }
 
 /// Heating and cooling degree days this year, by month and by season.
@@ -295,6 +299,7 @@ impl Seasons {
         ui: &mut Ui,
         snap: &Snapshot,
         settings: &Settings,
+        worker: &crate::worker::Handle,
         go: &mut Option<Route>,
     ) {
         let p = Palette::of(ui.ctx());
@@ -347,6 +352,12 @@ impl Seasons {
                     upto: last,
                 },
                 sun: sun(days),
+                fire: isobar_core::fire::history(days, &u),
+                estimate_at: if se::station_records_et(days) {
+                    None
+                } else {
+                    lat.map(|l| l.0)
+                },
                 comfort: se::comfort(days, &se::comfort_edges(se::is_fahrenheit(&u))),
                 degrees: {
                     let base = isobar_core::reports::Thresholds::for_units(&u).degree_base;
@@ -381,7 +392,10 @@ impl Seasons {
             p.ink2,
             1200.0,
         );
+        let forecast = worker.lock().forecast.clone();
+        self.watering_panel(ui, snap, &u, &forecast, go);
         self.water_panel(ui, &u, go);
+        self.fire_panel(ui);
         self.frost_panel(ui, &u, last);
         self.growing_panel(ui, &u);
         self.degree_panel(ui, &u);
@@ -458,6 +472,246 @@ impl Seasons {
                     p.ink2,
                 );
             }
+        });
+    }
+
+    /// Should I water today? A verdict from a simple soil bucket.
+    fn watering_panel(
+        &self,
+        ui: &mut Ui,
+        snap: &Snapshot,
+        u: &Units,
+        f: &crate::worker::ForecastState,
+        go: &mut Option<Route>,
+    ) {
+        let p = Palette::of(ui.ctx());
+        let Some(c) = self.cache.as_ref() else { return };
+        if c.water.is_err() {
+            return;
+        }
+        let today = Local::now().date_naive();
+        let inches = f.units.as_ref().is_some_and(se::is_inches);
+        let coming: Vec<(Option<f64>, Option<f64>)> = f
+            .data
+            .as_ref()
+            .map(|fc| {
+                fc.days
+                    .iter()
+                    .filter(|d| d.date >= today)
+                    .map(|d| {
+                        (
+                            d.rain.map(|r| if inches { r * 25.4 } else { r }),
+                            d.rain_chance,
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let today_rain = snap.live.as_ref().and_then(|r| r.rain_today);
+        let Some(w) = se::watering(&snap.days, c.estimate_at, u, today_rain, &coming) else {
+            return;
+        };
+        let mm = |v: f64| -> String {
+            if se::is_inches(u) {
+                format!("{} in", num(Some(v / 25.4), 2))
+            } else {
+                format!("{} mm", num(Some(v), 0))
+            }
+        };
+        ui::panel(ui, |ui| {
+            ui::h2(ui, "Should I water today?");
+            let (verdict, color, why) = match w.call {
+                se::WaterCall::No => (
+                    "No need",
+                    p.ok,
+                    format!(
+                        "The soil still holds most of its water: it's about {} short of full.",
+                        mm(w.short)
+                    ),
+                ),
+                se::WaterCall::Wait => (
+                    "Hold off",
+                    p.rain,
+                    format!(
+                        "It's drying out ({} short), but about {} of rain is forecast today and tomorrow. Water if it doesn't come.",
+                        mm(w.short),
+                        mm(w.forecast)
+                    ),
+                ),
+                se::WaterCall::Yes => (
+                    "Yes, water today",
+                    p.warn,
+                    format!(
+                        "The soil is about {} short. A good soak of that much (that many litres for each square metre) fills it again.",
+                        mm(w.short)
+                    ),
+                ),
+            };
+            ui::text(ui, verdict, theme::display(32.0), color);
+            ui::para(ui, why, theme::body(15.0), p.ink, 800.0);
+            ui::stats(
+                ui,
+                &[
+                    Stat::new("Rain, last 7 days", mm(w.rain_week), p.rain)
+                        .detail("Counting today so far", p.ink2),
+                    Stat::new("Evaporation, last 7 days", mm(w.et_week), p.warn).detail(
+                        if c.estimate_at.is_some() {
+                            "Estimated from the temperatures"
+                        } else {
+                            "From your station"
+                        },
+                        p.ink2,
+                    ),
+                    Stat::new(
+                        "Forecast, today and tomorrow",
+                        if f.data.is_some() {
+                            mm(w.forecast)
+                        } else {
+                            "–".into()
+                        },
+                        p.rain,
+                    )
+                    .detail(
+                        if f.data.is_some() {
+                            "Days with an even chance or better"
+                        } else {
+                            "Set the location for a forecast"
+                        },
+                        p.ink2,
+                    ),
+                    Stat::new(
+                        "Soil water",
+                        format!(
+                            "{}%",
+                            num(Some((1.0 - w.short / se::SOIL_BUCKET_MM) * 100.0), 0)
+                        ),
+                        p.ink,
+                    )
+                    .detail(
+                        format!("Of {} roots can reach", mm(se::SOIL_BUCKET_MM)),
+                        p.ink2,
+                    ),
+                ],
+            );
+            ui::small(
+                ui,
+                "A rule of thumb for a garden or lawn, not a soil probe: 25 mm of water that roots can reach, filled by rain and emptied by evaporation over the last 30 days. Sandy soil dries sooner, clay later, and pots sooner still.",
+                p.ink2,
+            );
+            if f.data.is_none()
+                && !snap.demo
+                && ui::button(ui, "Add the location", ui::Kind::Secondary).clicked()
+            {
+                *go = Some(Route::Settings);
+            }
+        });
+    }
+
+    /// Fire danger through the last year, from the station's own readings.
+    fn fire_panel(&self, ui: &mut Ui) {
+        use isobar_core::fire;
+        let p = Palette::of(ui.ctx());
+        let Some(c) = self.cache.as_ref() else { return };
+        let year = &c.fire[c.fire.len().saturating_sub(365)..];
+        if year.iter().filter(|d| d.ffdi.is_some()).count() < 30 {
+            return;
+        }
+        ui::panel(ui, |ui| {
+            ui::h2(ui, "Fire danger");
+            ui::para(
+                ui,
+                "McArthur's forest fire danger index for each day of the last year, from its highest temperature, lowest humidity and strongest average wind, with a drought factor worked out from your rain. Indicative only: it's not the official rating, which uses gridded weather, fuel loads and since 2022 a new scale. For warnings and total fire bans, follow your state's fire service.",
+                theme::body(14.0),
+                p.ink2,
+                1000.0,
+            );
+            let xs: Vec<f64> = year
+                .iter()
+                .map(|d| crate::chart::day_ts(d.date) + 12.0 * 3600.0)
+                .collect();
+            let mut chart = Chart::new("seasons-fire", 240.0, xs.clone(), XAxis::Time)
+                .series(
+                    Series::line("Fire danger", year.iter().map(|d| d.ffdi).collect(), p.heat)
+                        .bars()
+                        .unit("", 0),
+                )
+                .series(
+                    Series::line(
+                        "Drought factor",
+                        year.iter().map(|d| Some(d.drought)).collect(),
+                        p.ink2,
+                    )
+                    .right()
+                    .width(1.5)
+                    .no_points()
+                    .unit("", 1),
+                )
+                .left_from_zero()
+                .right_span(0.0, 10.0)
+                .title(|x| nice_date(crate::chart::ts_day(x)));
+            let top = year.iter().filter_map(|d| d.ffdi).fold(0.0, f64::max);
+            for (name, at) in fire::BANDS.iter().skip(1) {
+                if *at <= top * 1.2 + 5.0 {
+                    chart = chart.series(
+                        Series::line(*name, vec![Some(*at); xs.len()], alpha(p.ink2, 0.4))
+                            .width(1.0)
+                            .dashed()
+                            .no_points()
+                            .hidden_in_readout(),
+                    );
+                }
+            }
+            chart.show(ui);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 22.0;
+                ui::key(ui, "Daily peak fire danger (FFDI)", p.heat, KeyMark::Square);
+                ui::key(ui, "Drought factor, right scale", p.ink2, KeyMark::Line);
+                ui::key(
+                    ui,
+                    "Band edges: 12, 25, 50, 75, 100",
+                    alpha(p.ink2, 0.6),
+                    KeyMark::Dashed,
+                );
+            });
+            let peak = year
+                .iter()
+                .filter(|d| d.ffdi.is_some())
+                .max_by(|a, b| a.ffdi.unwrap_or(0.0).total_cmp(&b.ffdi.unwrap_or(0.0)));
+            let count = |from: f64| {
+                year.iter()
+                    .filter(|d| d.ffdi.is_some_and(|v| v >= from))
+                    .count()
+            };
+            let last = year.last().unwrap();
+            ui::stats(
+                ui,
+                &[
+                    Stat::new(
+                        "Highest",
+                        peak.map_or("–".into(), |d| num(d.ffdi, 0)),
+                        peak.and_then(|d| d.ffdi)
+                            .map_or(p.ink, |v| crate::views::now::fire_color(&p, fire::band(v))),
+                    )
+                    .detail(
+                        peak.map_or(String::new(), |d| {
+                            format!(
+                                "{}, {}",
+                                fire::band_name(d.ffdi.unwrap_or(0.0)),
+                                nice_date(d.date)
+                            )
+                        }),
+                        p.ink2,
+                    ),
+                    Stat::new("Days High or worse", count(12.0).to_string(), p.rain)
+                        .detail("12 or more", p.ink2),
+                    Stat::new("Days Very high or worse", count(25.0).to_string(), p.warn)
+                        .detail("25 or more", p.ink2),
+                    Stat::new("Drought factor now", num(Some(last.drought), 1), p.ink).detail(
+                        format!("Soil dryness (Keetch-Byram) {} mm", num(Some(last.kbdi), 0)),
+                        p.ink2,
+                    ),
+                ],
+            );
         });
     }
 

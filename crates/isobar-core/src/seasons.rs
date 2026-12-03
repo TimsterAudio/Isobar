@@ -308,6 +308,94 @@ pub fn day_et(d: &DayRecord, estimate_at: Option<f64>, u: &Units) -> Option<f64>
     }
 }
 
+/// Whether the garden needs water today.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WaterCall {
+    /// The soil still holds enough.
+    No,
+    /// It's dry, but enough rain is forecast in the next two days.
+    Wait,
+    /// Water it.
+    Yes,
+}
+
+/// A watering verdict, from a simple soil bucket: 25 mm of water that
+/// roots can reach, filled by rain and emptied by evaporation over the last
+/// 30 days. All figures in mm.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Watering {
+    pub call: WaterCall,
+    /// Water the bucket is short of, mm (litres a square metre).
+    pub short: f64,
+    pub rain_week: f64,
+    pub et_week: f64,
+    /// Rain forecast for today and tomorrow, counting days with at least
+    /// an even chance.
+    pub forecast: f64,
+}
+
+/// How much water the bucket holds, mm.
+pub const SOIL_BUCKET_MM: f64 = 25.0;
+
+/// The watering verdict. `days` in units `u`; `today_rain` is today's rain
+/// so far in the same units; `forecast` is (rain in mm, chance in percent)
+/// for today and the days after.
+pub fn watering(
+    days: &[DayRecord],
+    estimate_at: Option<f64>,
+    u: &Units,
+    today_rain: Option<f64>,
+    forecast: &[(Option<f64>, Option<f64>)],
+) -> Option<Watering> {
+    let mm = |v: f64| if is_inches(u) { v * 25.4 } else { v };
+    let recent = &days[days.len().saturating_sub(30)..];
+    if recent.len() < 7 {
+        return None;
+    }
+    let mut store = SOIL_BUCKET_MM;
+    let (mut rain_week, mut et_week) = (0.0, 0.0);
+    let mut have_et = 0;
+    for (k, d) in recent.iter().enumerate() {
+        let rain = mm(d.rain.unwrap_or(0.0).max(0.0));
+        let et = day_et(d, estimate_at, u).map(mm);
+        have_et += et.is_some() as usize;
+        let et = et.unwrap_or(0.0).max(0.0);
+        store = (store + rain).min(SOIL_BUCKET_MM);
+        store = (store - et).max(0.0);
+        if k + 7 >= recent.len() {
+            rain_week += rain;
+            et_week += et;
+        }
+    }
+    if have_et * 2 < recent.len() {
+        return None;
+    }
+    let today = mm(today_rain.unwrap_or(0.0).max(0.0));
+    store = (store + today).min(SOIL_BUCKET_MM);
+    rain_week += today;
+    let short = SOIL_BUCKET_MM - store;
+    let coming: f64 = forecast
+        .iter()
+        .take(2)
+        .filter(|(_, chance)| chance.unwrap_or(100.0) >= 50.0)
+        .filter_map(|(r, _)| *r)
+        .sum();
+    let call = if short < 8.0 {
+        WaterCall::No
+    } else if coming >= (short * 0.6).max(5.0) {
+        WaterCall::Wait
+    } else {
+        WaterCall::Yes
+    };
+    Some(Watering {
+        call,
+        short,
+        rain_week,
+        et_week,
+        forecast: coming,
+    })
+}
+
 // ---------------------------------------------------------------- growing
 
 /// Growing degree days for one day: how far the day's mean temperature is
@@ -858,5 +946,46 @@ mod tests {
         );
         assert_eq!(c.this_year, [0, 10, 0, 0]);
         assert!((c.normal_to_date[2] - 25.0 * 10.0 / 31.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn watering_verdicts() {
+        let start = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
+        let days = |rain: f64, et: f64| -> Vec<DayRecord> {
+            (0..30)
+                .map(|k| DayRecord {
+                    date: start + Duration::days(k),
+                    rain: Some(rain),
+                    et: Some(et),
+                    ..Default::default()
+                })
+                .collect()
+        };
+        let u = Units::default();
+        // Rain every day: no need.
+        let wet = watering(&days(5.0, 4.0), None, &u, None, &[]).unwrap();
+        assert_eq!(wet.call, WaterCall::No);
+        // Dry: water it, unless rain is on the way.
+        let dry = days(0.0, 5.0);
+        let w = watering(&dry, None, &u, None, &[(Some(1.0), Some(80.0))]).unwrap();
+        assert_eq!(w.call, WaterCall::Yes);
+        assert_eq!(w.short, SOIL_BUCKET_MM);
+        assert_eq!(w.et_week, 35.0);
+        let w = watering(
+            &dry,
+            None,
+            &u,
+            None,
+            &[(Some(12.0), Some(70.0)), (Some(8.0), Some(60.0))],
+        )
+        .unwrap();
+        assert_eq!(w.call, WaterCall::Wait);
+        assert_eq!(w.forecast, 20.0);
+        // An unlikely shower doesn't count.
+        let w = watering(&dry, None, &u, None, &[(Some(30.0), Some(20.0))]).unwrap();
+        assert_eq!(w.call, WaterCall::Yes);
+        // Today's rain so far fills it.
+        let w = watering(&dry, None, &u, Some(30.0), &[]).unwrap();
+        assert_eq!(w.call, WaterCall::No);
     }
 }

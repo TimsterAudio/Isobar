@@ -5,7 +5,7 @@ use eframe::egui::{
     self, pos2, text::LayoutJob, vec2, Align, Layout, Sense, Shape, Stroke, TextFormat, Ui,
 };
 use isobar_core::analytics::{self as an, compass};
-use isobar_core::LiveReading;
+use isobar_core::{fire, sky, LiveReading};
 
 use crate::app::{Route, Snapshot};
 use crate::chart::{self, Chart, Series, XAxis};
@@ -38,6 +38,96 @@ pub struct Now {
     focus: Option<NowCard>,
     /// The chosen span for each, in hours.
     spans: std::collections::HashMap<Option<NowCard>, i64>,
+    /// The fire danger index for each day, for the days and units it was
+    /// worked out from.
+    fire: Option<(u64, String, std::sync::Arc<Vec<fire::FireDay>>)>,
+}
+
+/// The moon now, and the sun's day where the station's place is known.
+pub struct SkyNow {
+    pub moon: sky::Moon,
+    pub day: Option<sky::SunDay>,
+    pub south: bool,
+}
+
+impl SkyNow {
+    pub fn new(snap: &Snapshot, settings: &Settings, r: &LiveReading) -> SkyNow {
+        let lat = crate::views::seasons::latitude(settings, Some(r)).map(|l| l.0);
+        let today = chrono::Local::now().date_naive();
+        // Solar noon: halfway between the station's sunrise and sunset, or
+        // from the longitude and the clock's offset.
+        let noon = match (
+            r.sunrise.as_deref().and_then(format::parse_hm),
+            r.sunset.as_deref().and_then(format::parse_hm),
+        ) {
+            (Some(a), Some(b)) if b > a => {
+                Some(((a.0 * 60 + a.1) as f64 + (b.0 * 60 + b.1) as f64) / 2.0)
+            }
+            _ => settings.longitude.map(|lon| {
+                let offset = chrono::Local::now().offset().local_minus_utc() as f64 / 60.0;
+                sky::solar_noon(lon, today, offset)
+            }),
+        };
+        SkyNow {
+            moon: sky::moon(snap.now_ms),
+            day: lat.zip(noon).map(|(l, n)| sky::sun_day(l, today, n)),
+            south: lat.or(settings.latitude).is_some_and(|l| l < 0.0),
+        }
+    }
+}
+
+/// Minutes after midnight in the chosen clock.
+pub fn minutes_clock(m: f64) -> String {
+    let m = m.round().rem_euclid(1440.0) as u32;
+    format::clock(&format!("{}:{:02}", m / 60, m % 60))
+}
+
+/// The moon's face, lit as it is tonight. In the south the lit side is
+/// the other way round.
+pub fn moon_face(ui: &mut Ui, size: f32, moon: &sky::Moon, south: bool) -> egui::Response {
+    let p = Palette::of(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
+    let c = rect.center();
+    let r = size / 2.0 - 1.0;
+    let painter = ui.painter();
+    painter.circle_filled(c, r, alpha(p.ink, 0.55));
+    let lit = egui::Color32::from_rgb(0xF2, 0xEC, 0xD2);
+    // Waxing: lit on the right in the north. Each slab runs from the limb to
+    // the terminator, an ellipse squashed by the phase.
+    let e = moon.elongation.to_radians();
+    let mut side = if moon.waxing() { 1.0 } else { -1.0 };
+    if south {
+        side = -side;
+    }
+    let k = e.cos() as f32;
+    let n = 40;
+    let mut mesh = egui::Mesh::default();
+    for i in 0..=n {
+        let th = -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * i as f32 / n as f32;
+        let y = c.y + r * th.sin();
+        let limb = c.x + side * r * th.cos();
+        let term = c.x + side * k * r * th.cos();
+        mesh.colored_vertex(pos2(limb, y), lit);
+        mesh.colored_vertex(pos2(term, y), lit);
+        if i > 0 {
+            let b = (2 * i) as u32;
+            mesh.add_triangle(b - 2, b - 1, b);
+            mesh.add_triangle(b - 1, b, b + 1);
+        }
+    }
+    painter.add(Shape::mesh(mesh));
+    painter.circle_stroke(c, r, Stroke::new(1.0, alpha(p.ink, 0.6)));
+    resp
+}
+
+/// The colour for a fire danger band.
+pub fn fire_color(p: &Palette, band: usize) -> egui::Color32 {
+    match band {
+        0 => p.ok,
+        1 => p.rain,
+        2 => p.warn,
+        _ => p.heat,
+    }
 }
 
 /// The spans offered for each card's detail, in hours, and the default.
@@ -47,6 +137,7 @@ fn spans_for(card: Option<NowCard>) -> (&'static [i64], i64) {
         Some(NowCard::Pressure) => (&[24, 72, 168, 720], 72),
         Some(NowCard::Rain) => (&[24, 168, 720, 2160], 168),
         Some(NowCard::Tanks) => (&[720, 2160, 8760], 2160),
+        Some(NowCard::Fire) => (&[720, 2160, 8760], 2160),
         Some(_) => (&[24, 72, 168], 24),
     }
 }
@@ -209,6 +300,22 @@ impl Now {
             self.tanks = None;
         }
         let have_tanks = self.tanks.as_ref().is_some_and(|c| c.1.is_some());
+        let fire_key = format!("{:?}", snap.units());
+        if self
+            .fire
+            .as_ref()
+            .is_none_or(|f| f.0 != snap.days_version || f.1 != fire_key)
+        {
+            self.fire = Some((
+                snap.days_version,
+                fire_key,
+                std::sync::Arc::new(fire::history(&snap.days, &snap.units())),
+            ));
+        }
+        let have_fire = self.fire.as_ref().is_some_and(|f| !f.2.is_empty())
+            && r.temp.is_some()
+            && r.humidity.is_some();
+        let sky_now = SkyNow::new(snap, settings, r);
         let order = settings.cards();
         let cards: Vec<NowCard> = order
             .iter()
@@ -217,6 +324,7 @@ impl Now {
                     && match c {
                         NowCard::Indoor => r.indoor_temp.is_some(),
                         NowCard::Tanks => have_tanks,
+                        NowCard::Fire => have_fire,
                         NowCard::Feels => r.feels_like.or(r.apparent).is_some(),
                         _ => true,
                     }
@@ -249,7 +357,10 @@ impl Now {
                 // it in the big chart; laid under the card using last
                 // frame's size, so the card's widgets still come first.
                 let rect_id = egui::Id::new(("now-card-rect", card));
-                if let Some(prev) = ui.data(|d| d.get_temp::<egui::Rect>(rect_id)) {
+                let prev_rect = ui
+                    .data(|d| d.get_temp::<egui::Rect>(rect_id))
+                    .filter(|_| card != NowCard::Sky);
+                if let Some(prev) = prev_rect {
                     let pick =
                         ui.interact(prev, egui::Id::new(("now-card-pick", card)), Sense::click());
                     if pick.hovered() && !dragging {
@@ -300,6 +411,12 @@ impl Now {
                     NowCard::Tanks => {
                         if let Some(g) = self.tanks.as_ref().and_then(|c| c.1.as_ref()) {
                             Self::tank_card(ui, g);
+                        }
+                    }
+                    NowCard::Sky => Self::sky_card(ui, r, &sky_now),
+                    NowCard::Fire => {
+                        if let Some(f) = self.fire.as_ref().map(|f| f.2.clone()) {
+                            Self::fire_card(ui, r, &f);
                         }
                     }
                 }
@@ -862,6 +979,67 @@ impl Now {
                     keys.push(("Tank level (litres)".into(), p.rain, ui::KeyMark::Square));
                 }
             }
+            Some(NowCard::Fire) => {
+                if let Some(f) = self.fire.as_ref().map(|f| f.2.clone()) {
+                    let start = chart::ts_day((from / 1000) as f64);
+                    let rows: Vec<&fire::FireDay> = f.iter().filter(|d| d.date >= start).collect();
+                    let xs: Vec<f64> = rows
+                        .iter()
+                        .map(|d| chart::day_ts(d.date) + 12.0 * 3600.0)
+                        .collect();
+                    let mut c = Chart::new(("detail-fire", hours), height, xs.clone(), XAxis::Time)
+                        .series(
+                            Series::line(
+                                "Fire danger",
+                                rows.iter().map(|d| d.ffdi).collect(),
+                                p.heat,
+                            )
+                            .bars()
+                            .unit("", 0),
+                        )
+                        .series(
+                            Series::line(
+                                "Drought factor",
+                                rows.iter().map(|d| Some(d.drought)).collect(),
+                                p.ink2,
+                            )
+                            .right()
+                            .width(1.5)
+                            .no_points()
+                            .unit("", 1),
+                        )
+                        .left_from_zero()
+                        .right_span(0.0, 10.0)
+                        .title(|x| format::nice_date(chart::ts_day(x)));
+                    let top = rows.iter().filter_map(|d| d.ffdi).fold(0.0, f64::max);
+                    for (name, at) in fire::BANDS.iter().skip(1) {
+                        if *at <= top * 1.2 + 5.0 {
+                            c = c.series(
+                                Series::line(*name, vec![Some(*at); xs.len()], alpha(p.ink2, 0.4))
+                                    .width(1.0)
+                                    .dashed()
+                                    .no_points()
+                                    .hidden_in_readout(),
+                            );
+                        }
+                    }
+                    c.show(ui);
+                    keys.push((
+                        "Daily peak fire danger (FFDI)".into(),
+                        p.heat,
+                        ui::KeyMark::Square,
+                    ));
+                    keys.push((
+                        "Drought factor, right scale".into(),
+                        p.ink2,
+                        ui::KeyMark::Line,
+                    ));
+                    note = Some(
+                        "Dashed lines mark the High (12), Very high (25), Severe (50), Extreme (75) and Catastrophic (100) bands. Indicative only."
+                            .into(),
+                    );
+                }
+            }
             _ => {
                 // Line charts: the first metric leads, the second aligns to it.
                 let (a_key, b_key) = (metrics[0], metrics.get(1).copied());
@@ -1197,6 +1375,152 @@ impl Now {
                             .fill(alpha(p.rain, 0.14)),
                     )
                     .show(ui);
+            }
+        });
+    }
+
+    fn sky_card(ui: &mut Ui, r: &LiveReading, s: &SkyNow) {
+        let p = Palette::of(ui.ctx());
+        let m = &s.moon;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            moon_face(ui, 36.0, m, s.south)
+                .on_hover_text(format!("{} days since new moon", num(Some(m.age), 1)));
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui::text(ui, m.phase.name(), theme::display_medium(18.0), p.ink);
+                ui::text(
+                    ui,
+                    format!("{}% lit", num(Some(m.lit * 100.0), 0)),
+                    theme::body(DETAIL),
+                    p.ink,
+                );
+            });
+        });
+        let today = chrono::Local::now().date_naive();
+        let when = |ms: i64| -> String {
+            let d = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, ms)
+                .single()
+                .map_or(today, |t| t.date_naive());
+            match (d - today).num_days() {
+                0 => "tonight".into(),
+                1 => "tomorrow".into(),
+                n => format!("in {n} days, {}", format::short_date(d)),
+            }
+        };
+        let next = if m.next_full < m.next_new {
+            format!("Full moon {}", when(m.next_full))
+        } else {
+            format!("New moon {}", when(m.next_new))
+        };
+        ui::text(ui, next, theme::body(DETAIL), p.ink);
+        if let (Some(mr), Some(ms)) = (&r.moonrise, &r.moonset) {
+            ui::text(
+                ui,
+                format!("Moonrise {} · set {}", format::clock(mr), format::clock(ms)),
+                theme::body(DETAIL),
+                p.ink2,
+            );
+        }
+        if let Some(d) = s.day {
+            if let (Some(a), Some(b)) = (d.first_light, d.last_light) {
+                ui::text(
+                    ui,
+                    format!("First light {} · last {}", minutes_clock(a), minutes_clock(b)),
+                    theme::body(DETAIL),
+                    p.ink2,
+                )
+                .on_hover_text(
+                    "Civil twilight: the sun is up to 6° below the horizon, light enough to see outdoors without a torch.",
+                );
+            }
+            if let (Some(a), Some(b)) = (d.golden_morning_end, d.golden_evening_start) {
+                ui::text(
+                    ui,
+                    format!("Golden hour to {} · from {}", minutes_clock(a), minutes_clock(b)),
+                    theme::body(DETAIL),
+                    p.ink2,
+                )
+                .on_hover_text(
+                    "The sun under 6° above the horizon: warm, low light that photographers like. Mornings until the first time; evenings from the second until sunset.",
+                );
+            }
+        }
+    }
+
+    fn fire_card(ui: &mut Ui, r: &LiveReading, days: &[fire::FireDay]) {
+        let p = Palette::of(ui.ctx());
+        let Some(last) = days.last() else { return };
+        let index = match (r.temp, r.humidity) {
+            (Some(t), Some(h)) => Some(fire::now(
+                last.drought,
+                t,
+                h,
+                r.wind_avg.unwrap_or(0.0),
+                &r.units,
+            )),
+            _ => None,
+        };
+        let band = index.map_or(0, fire::band);
+        ui::reading(ui, &num(index, 0), "FFDI", READING, p.ink).on_hover_text(
+            "McArthur's forest fire danger index from your temperature, humidity and average wind now, with a drought factor from your rain.",
+        );
+        ui::text(
+            ui,
+            index.map_or("–", fire::band_name),
+            theme::display_medium(16.0),
+            fire_color(&p, band),
+        );
+        ui::text(
+            ui,
+            format!("Drought factor {} of 10", num(Some(last.drought), 1)),
+            theme::body(DETAIL),
+            p.ink,
+        )
+        .on_hover_text(format!(
+            "How much of the fine fuel is dry enough to burn, from the soil's dryness (Keetch-Byram index {} mm) and the rain of the last 20 days.",
+            num(Some(last.kbdi), 0)
+        ));
+        let week = &days[days.len().saturating_sub(7)..];
+        if let Some(top) = week
+            .iter()
+            .filter(|d| d.ffdi.is_some())
+            .max_by(|a, b| a.ffdi.unwrap_or(0.0).total_cmp(&b.ffdi.unwrap_or(0.0)))
+        {
+            ui::text(
+                ui,
+                format!(
+                    "Week's high {}, {}",
+                    num(top.ffdi, 0),
+                    format::short_date(top.date)
+                ),
+                theme::body(DETAIL),
+                p.ink2,
+            );
+        }
+        ui::small(ui, "Indicative, not the official rating", p.ink2).on_hover_text(
+            "Worked out from your station alone, on the old FFDI scale. Fire agencies use gridded weather, fuel loads and their own judgement: for warnings and total fire bans, follow your state's fire service.",
+        );
+        bottom(ui, |ui| {
+            // The last 30 days' peaks, coloured by band.
+            let recent = &days[days.len().saturating_sub(30)..];
+            let (rect, _) =
+                ui.allocate_exact_size(vec2(ui.available_width(), SPARK_H), Sense::hover());
+            let top = recent.iter().filter_map(|d| d.ffdi).fold(25.0f64, f64::max);
+            let w = rect.width() / recent.len().max(1) as f32;
+            for (k, d) in recent.iter().enumerate() {
+                if let Some(v) = d.ffdi {
+                    let h = (v / top) as f32 * rect.height();
+                    let x = rect.left() + k as f32 * w;
+                    ui.painter().rect_filled(
+                        egui::Rect::from_min_max(
+                            pos2(x + 0.5, rect.bottom() - h.max(1.0)),
+                            pos2(x + w - 0.5, rect.bottom()),
+                        ),
+                        0.0,
+                        alpha(fire_color(&p, fire::band(v)), 0.7),
+                    );
+                }
             }
         });
     }

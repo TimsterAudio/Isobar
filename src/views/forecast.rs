@@ -5,6 +5,7 @@ use chrono::Datelike;
 use eframe::egui::{Align, Layout, Ui};
 use isobar_core::analytics::compass;
 use isobar_core::forecast::{self as fc, Forecast};
+use isobar_core::model::{self, Skill};
 use isobar_core::outlook::{self as ol, Outlook};
 
 use crate::app::{Route, Snapshot};
@@ -18,6 +19,11 @@ use crate::worker::{Cmd, Handle};
 #[derive(Default)]
 pub struct ForecastView {
     outlook: Option<(u64, Option<Outlook>)>,
+    /// How the forecast has done here, for the model's and the history's
+    /// versions and the units.
+    skill: Option<((u64, u64, String), Option<Skill>)>,
+    /// The correction was turned on or off, for the app to save.
+    pub correct: Option<bool>,
 }
 
 impl ForecastView {
@@ -30,7 +36,23 @@ impl ForecastView {
         go: &mut Option<Route>,
     ) {
         ui::h1(ui, "Forecast");
-        week(ui, snap, settings, worker, go);
+        let (past, version, air) = {
+            let s = worker.lock();
+            (s.model.past.clone(), s.model.version, s.air.clone())
+        };
+        let key = (version, snap.days_version, format!("{:?}", snap.units()));
+        if self.skill.as_ref().is_none_or(|s| s.0 != key) {
+            self.skill = Some((key, model::skill(&snap.days, &past, &snap.units())));
+        }
+        let skill = self.skill.as_ref().and_then(|s| s.1.clone());
+        let fix = skill.as_ref().filter(|_| settings.forecast_correct);
+        week(ui, snap, settings, worker, go, fix);
+        if settings.latitude.is_some() && settings.longitude.is_some() {
+            if let Some(on) = skill_panel(ui, snap, settings, skill.as_ref(), past.is_empty()) {
+                self.correct = Some(on);
+            }
+            air_panel(ui, snap, &air);
+        }
         if self
             .outlook
             .as_ref()
@@ -58,6 +80,7 @@ fn week(
     settings: &Settings,
     worker: &Handle,
     go: &mut Option<Route>,
+    fix: Option<&Skill>,
 ) {
     let p = Palette::of(ui.ctx());
     let state = worker.shared.lock().unwrap().forecast.clone();
@@ -123,6 +146,28 @@ fn week(
         );
         if let Some(e) = &state.error {
             ui::small(ui, e, p.heat);
+        }
+        // Take the usual bias here off the highs and lows.
+        let fixed;
+        let f = match fix {
+            Some(k) => {
+                let mut c = (**f).clone();
+                for d in &mut c.days {
+                    let m = d.date.month0() as usize;
+                    d.max = d.max.map(|v| v - k.max_fix(m));
+                    d.min = d.min.map(|v| v - k.min_fix(m));
+                }
+                fixed = c;
+                &fixed
+            }
+            None => &**f,
+        };
+        if fix.is_some() {
+            ui::small(
+                ui,
+                "Highs and lows corrected by how the forecast usually misses here (see below).",
+                p.trace,
+            );
         }
         days(ui, snap, f, &p);
         hours(ui, snap, f, &p);
@@ -252,6 +297,314 @@ fn hours(ui: &mut Ui, snap: &Snapshot, f: &Forecast, p: &Palette) {
         ui.spacing_mut().item_spacing.x = 16.0;
         ui::key(ui, "Temperature, the next 48 hours", p.trace, KeyMark::Line);
         ui::key(ui, "Chance of rain (%, right)", p.rain, KeyMark::Square);
+    });
+}
+
+/// "1.2° too warm".
+fn bias_words(v: f64) -> String {
+    if v.abs() < 0.25 {
+        "About right".into()
+    } else if v > 0.0 {
+        format!("{}° too warm", num(Some(v), 1))
+    } else {
+        format!("{}° too cool", num(Some(-v), 1))
+    }
+}
+
+/// How good the forecast is here: the model's forecasts for the last year's
+/// days against what the station recorded. Returns a new choice for the
+/// correction when it's changed.
+fn skill_panel(
+    ui: &mut Ui,
+    snap: &Snapshot,
+    settings: &Settings,
+    skill: Option<&Skill>,
+    nothing_yet: bool,
+) -> Option<bool> {
+    let p = Palette::of(ui.ctx());
+    let u = snap.units();
+    let mut out = None;
+    ui::panel(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui::h2(ui, "How good is the forecast here?");
+            if skill.is_some() {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui::chip(ui, "Correct the week ahead", settings.forecast_correct)
+                        .on_hover_text("Take the usual bias for the month off the forecast highs and lows above.")
+                        .clicked()
+                    {
+                        out = Some(!settings.forecast_correct);
+                    }
+                });
+            }
+        });
+        let Some(k) = skill else {
+            ui::muted(
+                ui,
+                if nothing_yet {
+                    "Isobar fetches the forecasts Open-Meteo made for the last year's days and scores them against your station. Waiting for them…"
+                } else {
+                    "Needs at least a month of days with both a forecast and your station's record."
+                },
+            );
+            return;
+        };
+        ui::para(
+            ui,
+            format!(
+                "Open-Meteo's forecast for each day, made the day before, against what your station recorded: {} days from {} to {}. A model forecasts for an area a few kilometres across, so a valley, the coast or a sheltered yard can sit warmer or cooler than it every time. That steady part is the bias, and it can be taken off.",
+                k.days,
+                format::nice_date(k.from),
+                format::nice_date(k.to)
+            ),
+            theme::body(14.0),
+            p.ink2,
+            1000.0,
+        );
+        let pct = |a: usize, b: usize| {
+            if b == 0 {
+                "–".to_string()
+            } else {
+                format!("{}%", num(Some(a as f64 / b as f64 * 100.0), 0))
+            }
+        };
+        ui::stats(
+            ui,
+            &[
+                Stat::new("Highs", bias_words(k.max_bias), p.heat).detail(
+                    format!("Typically out by {}°", num(Some(k.max_miss), 1)),
+                    p.ink2,
+                ),
+                Stat::new("Lows", bias_words(k.min_bias), p.cold).detail(
+                    format!("Typically out by {}°", num(Some(k.min_miss), 1)),
+                    p.ink2,
+                ),
+                Stat::new(
+                    "Rain days forecast",
+                    pct(k.rain_caught, k.rain_days),
+                    p.rain,
+                )
+                .detail(
+                    format!(
+                        "{} of {} days with 1 {} or more",
+                        k.rain_caught,
+                        k.rain_days,
+                        if u.rain.trim() == "in" {
+                            "mm (0.04 in)"
+                        } else {
+                            "mm"
+                        }
+                    ),
+                    p.ink2,
+                ),
+                Stat::new("Wet or dry called right", pct(k.rain_right, k.days), p.ink).detail(
+                    format!("{} false alarms: forecast wet, stayed dry", k.false_alarms),
+                    p.ink2,
+                ),
+            ],
+        );
+        // The bias month by month.
+        let xs: Vec<f64> = (0..12).map(|m| m as f64).collect();
+        Chart::new(
+            "forecast-bias",
+            150.0,
+            xs,
+            XAxis::Index {
+                splits: Some((0..12).map(|m| m as f64).collect()),
+                label: Box::new(|x| MONTHS[(x.round() as usize).min(11)].to_string()),
+            },
+        )
+        .series(
+            Series::line("Highs", k.month_max.to_vec(), p.heat)
+                .bars()
+                .unit("°", 1),
+        )
+        .series(
+            Series::line("Lows", k.month_min.to_vec(), p.cold)
+                .bars()
+                .unit("°", 1),
+        )
+        .left_ticks(|v, step| format::signed(Some(v), if step < 1.0 { 1 } else { 0 }) + "°")
+        .title(|x| MONTHS_LONG[(x.round() as usize).min(11)].to_string())
+        .show(ui);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 16.0;
+            ui::key(
+                ui,
+                "Highs: forecast minus recorded, each month",
+                p.heat,
+                KeyMark::Square,
+            );
+            ui::key(ui, "Lows", p.cold, KeyMark::Square);
+        });
+        ui::small(
+            ui,
+            "Above zero the forecast ran warm that month. Months with under ten days scored use the year's figure when correcting. Past forecasts from Open-Meteo.com's historical forecast data, under CC BY 4.0.",
+            p.ink2,
+        );
+    });
+    out
+}
+
+/// Air quality and smoke, and tomorrow's UV, from Open-Meteo's air-quality
+/// forecast.
+fn air_panel(ui: &mut Ui, snap: &Snapshot, air: &crate::worker::AirState) {
+    let p = Palette::of(ui.ctx());
+    ui::panel(ui, |ui| {
+        ui::h2(ui, "Air quality and smoke");
+        let Some(a) = air.data.as_ref() else {
+            ui::muted(
+                ui,
+                air.error
+                    .clone()
+                    .unwrap_or_else(|| "Fetching the air-quality forecast…".into()),
+            );
+            return;
+        };
+        let band_color = |b: usize| match b {
+            0 => p.ok,
+            1 => p.warn,
+            _ => p.heat,
+        };
+        let now = a.now(snap.now_ms);
+        let peak = a.peak(snap.now_ms, 48);
+        let today = chrono::Local::now().date_naive();
+        let tomorrow = today + chrono::Duration::days(1);
+        let uv = a.uv_max(tomorrow);
+        let smoke = peak.and_then(|h| h.pm2_5).unwrap_or(0.0);
+        ui::para(
+            ui,
+            match smoke {
+                v if v >= 50.0 => "Smoke or dust is forecast to make the air poor in the next two days. People with asthma or heart conditions should keep reliever medication handy and stay indoors with windows shut when it's thick.".to_string(),
+                v if v >= 25.0 => "Some haze is forecast in the next two days: the air could get to fair, worth knowing if you're sensitive to smoke.".to_string(),
+                _ => "No smoke or dust is forecast in the next two days.".to_string(),
+            },
+            theme::body(15.0),
+            p.ink,
+            900.0,
+        );
+        let pm = |h: Option<&model::AirHour>| h.and_then(|h| h.pm2_5);
+        ui::stats(
+            ui,
+            &[
+                Stat::new(
+                    "Fine particles now",
+                    pm(now).map_or("–".into(), |v| format!("{} µg/m³", num(Some(v), 0))),
+                    pm(now).map_or(p.ink, |v| band_color(model::pm25_band(v))),
+                )
+                .detail(
+                    pm(now).map_or(String::new(), |v| {
+                        format!(
+                            "PM2.5, {}",
+                            model::PM25_BANDS[model::pm25_band(v)].0.to_lowercase()
+                        )
+                    }),
+                    p.ink2,
+                ),
+                Stat::new(
+                    "Worst in the next 48 hours",
+                    pm(peak).map_or("–".into(), |v| format!("{} µg/m³", num(Some(v), 0))),
+                    pm(peak).map_or(p.ink, |v| band_color(model::pm25_band(v))),
+                )
+                .detail(
+                    peak.map_or(String::new(), |h| {
+                        format!(
+                            "{}, {}",
+                            model::PM25_BANDS[model::pm25_band(h.pm2_5.unwrap_or(0.0))].0,
+                            format::time_and_date(h.ts)
+                        )
+                    }),
+                    p.ink2,
+                ),
+                Stat::new(
+                    "Coarse particles now",
+                    now.and_then(|h| h.pm10)
+                        .map_or("–".into(), |v| format!("{} µg/m³", num(Some(v), 0))),
+                    p.ink,
+                )
+                .detail("PM10: dust and pollen", p.ink2),
+                Stat::new(
+                    "UV tomorrow",
+                    uv.map_or("–".into(), |v| num(Some(v), 0)),
+                    uv.map_or(p.ink, |v| {
+                        if v >= 8.0 {
+                            p.heat
+                        } else if v >= 3.0 {
+                            p.warn
+                        } else {
+                            p.ok
+                        }
+                    }),
+                )
+                .detail(
+                    uv.map_or(String::new(), |v| {
+                        format!(
+                            "{}{}",
+                            model::UV_BANDS[model::uv_band(v)].0,
+                            if v >= 3.0 { ": slip, slop, slap" } else { "" }
+                        )
+                    }),
+                    p.ink2,
+                ),
+            ],
+        );
+        let pts: Vec<&model::AirHour> = a
+            .hours
+            .iter()
+            .filter(|h| h.ts >= snap.now_ms - 3_600_000 && h.ts <= snap.now_ms + 48 * 3_600_000)
+            .collect();
+        if pts.len() > 2 {
+            let xs: Vec<f64> = pts.iter().map(|h| h.ts as f64 / 1000.0).collect();
+            let top = pts.iter().filter_map(|h| h.pm2_5).fold(0.0, f64::max);
+            let mut c = Chart::new("air-hours", 150.0, xs.clone(), XAxis::Time)
+                .series(
+                    Series::line("PM2.5", pts.iter().map(|h| h.pm2_5).collect(), p.ink2)
+                        .fill(alpha(p.ink2, 0.12))
+                        .width(2.0)
+                        .no_points()
+                        .unit(" µg/m³", 0),
+                )
+                .left_from_zero()
+                .title(|x| {
+                    format!(
+                        "{}, {}",
+                        format::nice_date(chart::ts_day(x)),
+                        chart::ts_time(x)
+                    )
+                });
+            for (name, at) in model::PM25_BANDS.iter().skip(1) {
+                if *at <= top * 1.3 + 5.0 {
+                    c = c.series(
+                        Series::line(*name, vec![Some(*at); xs.len()], alpha(p.heat, 0.5))
+                            .width(1.0)
+                            .dashed()
+                            .no_points()
+                            .hidden_in_readout(),
+                    );
+                }
+            }
+            c.show(ui);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 16.0;
+                ui::key(
+                    ui,
+                    "Fine particles (PM2.5), the next 48 hours",
+                    p.ink2,
+                    KeyMark::Square,
+                );
+                ui::key(
+                    ui,
+                    "Fair from 25, poor from 50",
+                    alpha(p.heat, 0.7),
+                    KeyMark::Dashed,
+                );
+            });
+        }
+        ui::small(
+            ui,
+            "A model forecast for the area, not a measurement: smoke from a nearby burn can come and go faster than it shows. Hourly bands as Australian air-quality sites use them. Air-quality forecast by Open-Meteo.com from the Copernicus Atmosphere Monitoring Service, under CC BY 4.0.",
+            p.ink2,
+        );
     });
 }
 

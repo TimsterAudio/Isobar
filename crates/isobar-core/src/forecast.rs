@@ -128,7 +128,7 @@ fn reach(e: reqwest::Error) -> CoreError {
     })
 }
 
-fn get(url: &str) -> Result<Value> {
+pub(crate) fn get(url: &str) -> Result<Value> {
     let resp = http()?.get(url).send().map_err(reach)?;
     let status = resp.status();
     let body = resp.text().map_err(reach)?;
@@ -196,7 +196,7 @@ pub fn parse_places(v: &Value) -> Vec<Place> {
         .unwrap_or_default()
 }
 
-fn column<'a>(block: &'a Value, key: &str) -> Vec<&'a Value> {
+pub(crate) fn column<'a>(block: &'a Value, key: &str) -> Vec<&'a Value> {
     block
         .get(key)
         .and_then(Value::as_array)
@@ -204,7 +204,7 @@ fn column<'a>(block: &'a Value, key: &str) -> Vec<&'a Value> {
         .unwrap_or_default()
 }
 
-fn at(col: &[&Value], i: usize) -> Option<f64> {
+pub(crate) fn at(col: &[&Value], i: usize) -> Option<f64> {
     col.get(i).and_then(|v| v.as_f64())
 }
 

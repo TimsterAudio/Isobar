@@ -154,6 +154,7 @@ impl TanksView {
         ui: &mut Ui,
         snap: &Snapshot,
         settings: &Settings,
+        worker: &crate::worker::Handle,
         go: &mut Option<Route>,
     ) {
         let p = Palette::of(ui.ctx());
@@ -218,6 +219,8 @@ impl TanksView {
             return;
         }
         Self::now(ui, &p, t, m);
+        let forecast = worker.lock().forecast.clone();
+        Self::week_ahead(ui, &p, t, m, &forecast, settings, go);
         self.level_chart(ui, &p, t);
         if let Some(m) = self.model.as_ref() {
             Self::year_table(ui, &p, t, m);
@@ -329,6 +332,115 @@ impl TanksView {
                     ui::small(ui, from, p.ink2);
                 });
             });
+        });
+    }
+
+    /// The forecast's rain run through the model, a day at a time.
+    fn week_ahead(
+        ui: &mut Ui,
+        p: &Palette,
+        t: &Setup,
+        m: &Model,
+        f: &crate::worker::ForecastState,
+        settings: &Settings,
+        go: &mut Option<Route>,
+    ) {
+        ui::panel(ui, |ui| {
+            ui::h2(ui, "The week ahead");
+            let Some(fc) = f.data.as_ref() else {
+                if settings.latitude.is_none() || settings.longitude.is_none() {
+                    ui::muted(ui, "With the station's location in Settings → Station, Isobar runs the week's forecast rain through the tanks.");
+                    if ui::button(ui, "Open settings", ui::Kind::Secondary).clicked() {
+                        *go = Some(Route::Settings);
+                    }
+                } else {
+                    ui::muted(
+                        ui,
+                        f.error
+                            .clone()
+                            .unwrap_or_else(|| "Waiting for the forecast…".into()),
+                    );
+                }
+                return;
+            };
+            let inches = f.units.as_ref().is_some_and(is_inches);
+            let first = m.at + Duration::days(1);
+            let rain: Vec<Option<f64>> = fc
+                .days
+                .iter()
+                .filter(|d| d.date >= first)
+                .map(|d| d.rain.map(|r| if inches { r * 25.4 } else { r }))
+                .collect();
+            if rain.is_empty() {
+                ui::muted(
+                    ui,
+                    "The forecast doesn't reach past the last day on record yet.",
+                );
+                return;
+            }
+            let week = tk::week_ahead(first, &rain, m.level, t);
+            let cap = t.capacity();
+            let chance: Vec<Option<f64>> = fc
+                .days
+                .iter()
+                .filter(|d| d.date >= first)
+                .map(|d| d.rain_chance)
+                .collect();
+            let mut rows = Vec::new();
+            for (k, d) in week.iter().enumerate() {
+                rows.push(vec![
+                    cell(format!("{} {}", d.date.format("%a"), short_date(d.date))).strong(),
+                    cell(num(Some(d.rain), 1)).color(p.rain).note(
+                        chance[k]
+                            .map(|c| format!(" {}%", num(Some(c), 0)))
+                            .unwrap_or_default(),
+                    ),
+                    cell(if d.caught > 0.0 {
+                        litres(d.caught)
+                    } else {
+                        "–".into()
+                    })
+                    .color(p.rain),
+                    cell(litres(d.used)),
+                    cell(if d.overflow > 0.0 {
+                        litres(d.overflow)
+                    } else {
+                        "–".into()
+                    }),
+                    cell(litres(d.level)).strong(),
+                    cell(format!("{}%", num(Some(d.level / cap * 100.0), 0))).color(
+                        if d.level <= t.keep_above {
+                            p.heat
+                        } else {
+                            p.ink2
+                        },
+                    ),
+                ]);
+            }
+            let cols = [
+                col("Day", 130.0, false),
+                col("Rain (mm), chance", 0.0, true),
+                col("Caught (L)", 0.0, true),
+                col("Used (L)", 0.0, true),
+                col("Overflow (L)", 0.0, true),
+                col("Level (L)", 0.0, true),
+                col("Full", 0.0, true),
+            ];
+            ui::table(ui, &cols, &rows, 14.0);
+            let caught: f64 = week.iter().map(|d| d.caught).sum();
+            let last = week.last().unwrap();
+            ui::small(
+                ui,
+                format!(
+                    "If the forecast rain falls, the roof catches {} L and the tanks end {} at {} L, {} L {} than now. The forecast's rain is for the area, so a shower can miss you or a storm can bring more.",
+                    litres(caught),
+                    short_date(last.date),
+                    litres(last.level),
+                    litres((last.level - m.level).abs()),
+                    if last.level >= m.level { "more" } else { "less" }
+                ),
+                p.ink2,
+            );
         });
     }
 

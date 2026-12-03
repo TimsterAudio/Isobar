@@ -357,6 +357,31 @@ pub fn outlook(
     }
 }
 
+/// The days ahead with the forecast's rain: `rain` is each day's forecast
+/// rain in mm from `first` on, starting from `level` litres. Days with no
+/// forecast figure count as dry.
+pub fn week_ahead(first: NaiveDate, rain: &[Option<f64>], level: f64, t: &Tanks) -> Vec<TankDay> {
+    let cap = t.capacity();
+    let mut l = level.clamp(0.0, cap);
+    rain.iter()
+        .enumerate()
+        .map(|(k, r)| {
+            let rain = r.unwrap_or(0.0).max(0.0);
+            let caught = t.caught(rain);
+            let before = l + caught - t.use_per_day;
+            l = before.clamp(0.0, cap);
+            TankDay {
+                date: first + Duration::days(k as i64),
+                rain,
+                caught,
+                used: t.use_per_day,
+                overflow: (before - cap).max(0.0),
+                level: l,
+            }
+        })
+        .collect()
+}
+
 /// A calendar year of the model.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TankYear {
@@ -836,5 +861,24 @@ mod tests {
             ..tanks()
         };
         assert!(today(&last, at(22, 18), None, None, &known).is_none());
+    }
+
+    #[test]
+    fn week_ahead_with_forecast_rain() {
+        let t = tanks();
+        let w = week_ahead(
+            date(2026, 12, 4),
+            &[Some(10.0), None, Some(0.1)],
+            42_000.0,
+            &t,
+        );
+        assert_eq!(w.len(), 3);
+        // 10 mm on 385 m² is 3,850 L; 1,000 L of room after the day's use.
+        assert!((w[0].caught - 3850.0).abs() < 1e-9);
+        assert!((w[0].overflow - 2560.0).abs() < 1e-9);
+        assert_eq!(w[0].level, 43_000.0);
+        assert_eq!(w[1].level, 42_710.0);
+        assert_eq!(w[2].caught, 0.0);
+        assert_eq!(w[2].date, date(2026, 12, 6));
     }
 }

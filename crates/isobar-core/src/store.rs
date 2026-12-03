@@ -18,6 +18,7 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use crate::dayfile::DayRecord;
 use crate::error::{CoreError, Result};
 use crate::logfile::{self, LogRecord, LOG_METRICS, LOG_STEP_MS};
+use crate::model::ModelDay;
 use crate::tanks::LogDay;
 
 pub struct Store {
@@ -49,6 +50,12 @@ CREATE TABLE IF NOT EXISTS log (
     intemp INTEGER, inhum INTEGER, uv INTEGER, solar INTEGER, solar_max INTEGER,
     rain_midnight INTEGER, feels INTEGER
 );
+CREATE TABLE IF NOT EXISTS model_days (
+    source TEXT NOT NULL,
+    date TEXT NOT NULL,
+    max REAL, min REAL, rain REAL, wind REAL,
+    PRIMARY KEY (source, date)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -298,6 +305,65 @@ impl Store {
         Ok(out)
     }
 
+    /// Keep the model's days from `source` ("archive" or "forecast").
+    pub fn upsert_model(&mut self, source: &str, days: &[ModelDay]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT OR REPLACE INTO model_days (source, date, max, min, rain, wind) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )?;
+            for d in days {
+                stmt.execute(params![
+                    source,
+                    d.date.to_string(),
+                    d.max,
+                    d.min,
+                    d.rain,
+                    d.wind
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The model's days from `source`, oldest first.
+    pub fn model_days(&self, source: &str) -> Result<Vec<ModelDay>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT date, max, min, rain, wind FROM model_days WHERE source = ?1 ORDER BY date",
+        )?;
+        let rows = stmt.query_map([source], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, Option<f64>>(1)?,
+                r.get::<_, Option<f64>>(2)?,
+                r.get::<_, Option<f64>>(3)?,
+                r.get::<_, Option<f64>>(4)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (date, max, min, rain, wind) = row?;
+            if let Ok(date) = chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d") {
+                out.push(ModelDay {
+                    date,
+                    max,
+                    min,
+                    rain,
+                    wind,
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    /// Forget the model's days (the station's location changed).
+    pub fn clear_model(&mut self) -> Result<()> {
+        self.conn.execute("DELETE FROM model_days", [])?;
+        Ok(())
+    }
+
     pub fn meta_get(&self, key: &str) -> Result<Option<String>> {
         Ok(self
             .conn
@@ -398,6 +464,27 @@ mod tests {
             temp_max: Some(max),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn model_days_roundtrip() {
+        let mut s = Store::open_in_memory().unwrap();
+        let d = |day: u32, max: Option<f64>| ModelDay {
+            date: NaiveDate::from_ymd_opt(1940, 1, day).unwrap(),
+            max,
+            min: Some(10.0),
+            rain: Some(0.0),
+            wind: None,
+        };
+        s.upsert_model("archive", &[d(2, Some(30.0)), d(1, None)])
+            .unwrap();
+        s.upsert_model("archive", &[d(2, Some(31.0))]).unwrap();
+        s.upsert_model("forecast", &[d(5, Some(1.0))]).unwrap();
+        let a = s.model_days("archive").unwrap();
+        assert_eq!(a, vec![d(1, None), d(2, Some(31.0))]);
+        assert_eq!(s.model_days("forecast").unwrap().len(), 1);
+        s.clear_model().unwrap();
+        assert!(s.model_days("archive").unwrap().is_empty());
     }
 
     #[test]
