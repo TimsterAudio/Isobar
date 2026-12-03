@@ -5,6 +5,7 @@ pub mod history;
 pub mod insights;
 pub mod now;
 pub mod reports;
+pub mod room;
 pub mod seasons;
 pub mod settings;
 pub mod tanks;

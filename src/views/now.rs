@@ -27,6 +27,8 @@ const SPARK_H: f32 = 32.0;
 
 #[derive(Default)]
 pub struct Now {
+    /// Asked to show the readings across the room.
+    pub room: bool,
     /// A new card order from a drag, for the app to save.
     pub reordered: Option<Vec<(NowCard, bool)>>,
     /// Readings the big chart needs from the history, for the app to ask
@@ -226,6 +228,13 @@ impl Now {
                     .color(p.ink),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui::button(ui, "Across the room", ui::Kind::Secondary)
+                    .on_hover_text("The main readings in very large type, to read from the far side of the room. Esc leaves.")
+                    .clicked()
+                {
+                    self.room = true;
+                }
+                ui.add_space(8.0);
                 self.updated(ui, snap, settings)
             });
         });

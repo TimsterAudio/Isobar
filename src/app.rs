@@ -105,6 +105,8 @@ pub struct IsobarApp {
     /// to leave the edge before opening it again.
     rail_hold: bool,
     now: views::now::Now,
+    /// Showing the readings across the room, in place of everything else.
+    room: Option<views::room::Room>,
     history: views::history::History,
     compare: views::compare::Compare,
     insights: views::insights::Insights,
@@ -182,6 +184,7 @@ impl IsobarApp {
             rail_rect: Rect::NOTHING,
             rail_hold: false,
             now: Default::default(),
+            room: None,
             history: Default::default(),
             compare: Default::default(),
             insights: Default::default(),
@@ -721,6 +724,20 @@ impl eframe::App for IsobarApp {
             |p| p.reports.clone(),
         );
         crate::picture::handle(&ctx, &pictures);
+        if self.now.room {
+            self.now.room = false;
+            self.room = Some(Default::default());
+        }
+        if let Some(room) = self.room.as_mut() {
+            ctx.request_repaint_after(Duration::from_secs(1));
+            let leave = egui::CentralPanel::no_frame()
+                .show(ui, |ui| room.ui(ui, &snap, &self.settings))
+                .inner;
+            if leave {
+                self.room = None;
+            }
+            return;
+        }
         // Keep "updated 5 s ago" ticking.
         ctx.request_repaint_after(Duration::from_secs(1));
 

@@ -243,6 +243,25 @@ pub fn station_moment(iso: &str, now_ms: i64) -> Option<(String, String)> {
     ))
 }
 
+/// The local time of day for a Unix-ms timestamp: "14:05" or "2:05 PM".
+pub fn time_of(ms: i64) -> String {
+    match Local.timestamp_millis_opt(ms).single() {
+        Some(t) => hm(t.hour(), t.minute()),
+        None => "–".into(),
+    }
+}
+
+/// "Thursday 3 December" (or "Thursday, December 3") for a date.
+pub fn long_day(d: NaiveDate) -> String {
+    let weekday = d.format("%A");
+    let month = MONTHS_LONG[d.month0() as usize];
+    if month_first() {
+        format!("{weekday}, {month} {}", d.day())
+    } else {
+        format!("{weekday} {} {month}", d.day())
+    }
+}
+
 /// "14:05 · 16 Oct" for a Unix-ms timestamp, in local time.
 pub fn time_and_date(ms: i64) -> String {
     match Local.timestamp_millis_opt(ms).single() {
