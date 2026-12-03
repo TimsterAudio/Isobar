@@ -195,6 +195,10 @@ pub struct Settings {
     pub theme: ThemeChoice,
     /// 24-hour times ("16:52") rather than 12-hour ("4:52 PM").
     pub clock_24h: bool,
+    /// Dates month first ("Oct 14") rather than day first ("14 Oct").
+    pub month_first: bool,
+    /// A comma for the decimal mark ("12,5").
+    pub decimal_comma: bool,
     /// The side rail stays open; otherwise it slides out from the left edge.
     pub rail_pinned: bool,
     /// The station's latitude in degrees, south negative. Without it, Isobar
@@ -242,6 +246,8 @@ impl Default for Settings {
             units: UnitChoice::default(),
             tray: true,
             remember_window: true,
+            month_first: false,
+            decimal_comma: false,
             forecast_correct: false,
         }
     }

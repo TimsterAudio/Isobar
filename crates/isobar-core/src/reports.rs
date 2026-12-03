@@ -786,7 +786,7 @@ pub(crate) fn h(v: Option<f64>, digits: usize) -> String {
 }
 
 pub(crate) fn short(d: NaiveDate) -> String {
-    format!("{} {}", d.day(), &MONTH_NAMES[d.month0() as usize][..3])
+    crate::style::short(d)
 }
 
 pub fn noaa_month_html(m: &NoaaMonth, cx: &ReportContext) -> String {

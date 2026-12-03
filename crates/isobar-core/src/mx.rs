@@ -275,6 +275,92 @@ pub fn metric_for_graph_key(key: &str) -> Option<&'static str> {
     })
 }
 
+/// A Cumulus MX interface found on the local network.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Found {
+    /// The base address to use, "http://192.168.1.20:8998".
+    pub url: String,
+    pub version: Option<String>,
+    /// The temperature it reported, with its unit, to tell stations apart.
+    pub reading: Option<String>,
+}
+
+/// The usual port of the MX interface.
+pub const MX_PORT: u16 = 8998;
+
+/// This computer's address on the local network: the one it would send
+/// from to reach the internet. Nothing is sent to find it.
+pub fn local_address() -> Option<std::net::Ipv4Addr> {
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("192.0.2.1:9").ok()?;
+    match sock.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_unspecified() => Some(ip),
+        _ => None,
+    }
+}
+
+/// The addresses to try: this computer, then the 254 others on its
+/// network (the last number changed).
+pub fn neighbours(me: Option<std::net::Ipv4Addr>) -> Vec<std::net::Ipv4Addr> {
+    let mut out = vec![std::net::Ipv4Addr::LOCALHOST];
+    if let Some(me) = me {
+        let [a, b, c, _] = me.octets();
+        out.extend((1..=254).map(|d| std::net::Ipv4Addr::new(a, b, c, d)));
+    }
+    out
+}
+
+/// Look for Cumulus MX on `port` at each of `addrs`: a quick knock on the
+/// port, then a request for its current data to be sure it's MX. Takes a
+/// few seconds; run it off the UI thread.
+pub fn find_stations(addrs: &[std::net::Ipv4Addr], port: u16) -> Vec<Found> {
+    use std::net::{SocketAddr, TcpStream};
+    let open: std::sync::Mutex<Vec<std::net::Ipv4Addr>> = Default::default();
+    std::thread::scope(|scope| {
+        for chunk in addrs.chunks(addrs.len().div_ceil(48).max(1)) {
+            let open = &open;
+            scope.spawn(move || {
+                for ip in chunk {
+                    let at = SocketAddr::from((*ip, port));
+                    if TcpStream::connect_timeout(&at, Duration::from_millis(400)).is_ok() {
+                        open.lock().unwrap().push(*ip);
+                    }
+                }
+            });
+        }
+    });
+    let mut open = open.into_inner().unwrap_or_default();
+    open.sort();
+    open.dedup();
+    let mut found: Vec<Found> = Vec::new();
+    for ip in open {
+        let url = format!("http://{ip}:{port}");
+        let Ok(c) = MxClient::new(&url, None, None) else {
+            continue;
+        };
+        match c.current() {
+            Ok(r) => found.push(Found {
+                url,
+                version: r.mx_version.clone(),
+                reading: r.temp.map(|t| format!("{t:.1}{}", r.units.temp)),
+            }),
+            // A secured interface still answers, asking for a login.
+            Err(CoreError::Status(401, _)) => found.push(Found {
+                url,
+                version: None,
+                reading: None,
+            }),
+            Err(_) => {}
+        }
+    }
+    // The same station seen on this computer and on the network: keep the
+    // network address, which other computers can use too.
+    if found.len() > 1 {
+        found.retain(|f| !f.url.contains("127.0.0.1"));
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -328,5 +414,41 @@ mod tests {
         let c = MxClient::new("http://127.0.0.1:9", None, None).unwrap();
         let err = c.current().unwrap_err();
         assert!(matches!(err, CoreError::Http(_)), "{err:?}");
+    }
+
+    #[test]
+    fn finds_a_station() {
+        use std::io::{Read, Write};
+        // A stand-in MX on this computer, at a port of its own.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let body = include_str!("../tests/fixtures/currentdata-mx-5.1.5.json");
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(4) {
+                let Ok(mut s) = stream else { continue };
+                let mut buf = [0u8; 2048];
+                let n = s.read(&mut buf).unwrap_or(0);
+                if n == 0 {
+                    continue; // the knock on the port
+                }
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        let found = find_stations(&neighbours(None), port);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].url, format!("http://127.0.0.1:{port}"));
+        assert_eq!(found[0].version.as_deref(), Some("5.1.5"));
+        // Nothing listening: nothing found.
+        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let none = free.local_addr().unwrap().port();
+        drop(free);
+        assert!(find_stations(&neighbours(None), none).is_empty());
+        let n = neighbours(Some(std::net::Ipv4Addr::new(192, 168, 1, 37)));
+        assert_eq!(n.len(), 255);
+        assert_eq!(n[1], std::net::Ipv4Addr::new(192, 168, 1, 1));
     }
 }

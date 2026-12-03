@@ -33,7 +33,8 @@ impl Readout {
                 lines: vec!["No reading yet".into()],
             };
         };
-        let t = |v: Option<f64>| v.map(|v| format!("{v:.1}{}", units.temp));
+        let t =
+            |v: Option<f64>| v.map(|v| format!("{}{}", crate::format::num(Some(v), 1), units.temp));
         let mut lines = Vec::new();
         if let Some(temp) = t(r.temp) {
             let mut s = temp;

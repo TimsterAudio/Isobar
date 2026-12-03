@@ -39,7 +39,11 @@ pub fn latitude(settings: &Settings, live: Option<&LiveReading>) -> Option<(f64,
 
 /// "33.9° S".
 fn lat_text(l: f64) -> String {
-    format!("{:.1}° {}", l.abs(), if l < 0.0 { "S" } else { "N" })
+    format!(
+        "{}° {}",
+        num(Some(l.abs()), 1),
+        if l < 0.0 { "S" } else { "N" }
+    )
 }
 
 /// "13 h 09 min".

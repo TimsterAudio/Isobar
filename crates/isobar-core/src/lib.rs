@@ -35,6 +35,7 @@ pub mod reports;
 pub mod seasons;
 pub mod sky;
 pub mod store;
+pub mod style;
 pub mod tanks;
 pub mod trends;
 pub mod units;

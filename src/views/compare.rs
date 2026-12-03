@@ -190,10 +190,10 @@ impl Compare {
                 let label = move |i: f64| {
                     let i = i.round().max(0.0) as usize;
                     match month {
-                        Some(m) => format!("{} {}", i + 1, MONTHS[m as usize - 1]),
+                        Some(m) => format::day_month(i as u32 + 1, m as usize - 1),
                         None => {
                             let m = MONTH_STARTS.iter().rposition(|s| *s <= i).unwrap_or(0);
-                            format!("{} {}", i - MONTH_STARTS[m] + 1, MONTHS[m])
+                            format::day_month((i - MONTH_STARTS[m] + 1) as u32, m)
                         }
                     }
                 };

@@ -18,20 +18,7 @@ const AHEAD: usize = 365;
 
 /// "38,650".
 pub fn litres(v: f64) -> String {
-    let n = v.round() as i64;
-    let s = n.abs().to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    if n < 0 {
-        format!("-{out}")
-    } else {
-        out
-    }
+    crate::format::thousands(v)
 }
 
 /// The tank figures for the card on Now.

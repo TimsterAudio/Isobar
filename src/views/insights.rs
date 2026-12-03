@@ -1584,11 +1584,11 @@ impl Insights {
                 })
             };
             let factor =
-                |m: Option<(usize, f64)>| m.map_or("–".to_string(), |m| format!("{:.2}", m.1));
+                |m: Option<(usize, f64)>| m.map_or("–".to_string(), |m| num(Some(m.1), 2));
             ui::stats(
                 ui,
                 &[
-                    ui::Stat::new("Typical day", format!("{:.2}", all.unwrap_or(0.0)), p.ink)
+                    ui::Stat::new("Typical day", num(Some(all.unwrap_or(0.0)), 2), p.ink)
                         .detail(format!("Median of {} windy days", c.gusts.len()), p.ink2),
                     ui::Stat::new("Gustiest month", name(gustiest), p.wind)
                         .detail(format!("Median {}", factor(gustiest)), p.ink2),
@@ -1628,9 +1628,9 @@ impl Insights {
                     .iter()
                     .map(|g| {
                         format!(
-                            "{} ({:.2}: {} gusting {} {})",
+                            "{} ({}: {} gusting {} {})",
                             nice_date(g.date),
-                            g.factor,
+                            num(Some(g.factor), 2),
                             num(Some(g.average), 0),
                             num(Some(g.gust), 0),
                             u.wind

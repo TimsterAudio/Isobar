@@ -21,6 +21,12 @@ enum Test {
     Done(Box<Result<LiveReading, String>>),
 }
 
+enum Finding {
+    Running,
+    /// What was found, and the network looked at (none: only this computer).
+    Done(Vec<isobar_core::mx::Found>, Option<std::net::Ipv4Addr>),
+}
+
 /// What's in the form, as typed.
 #[derive(Clone, PartialEq)]
 struct Draft {
@@ -41,6 +47,8 @@ struct Draft {
     stopped: bool,
     theme: ThemeChoice,
     clock_24h: bool,
+    month_first: bool,
+    decimal_comma: bool,
     tray: bool,
     remember_window: bool,
     /// Starting with the computer, read from the computer itself.
@@ -213,6 +221,8 @@ impl Draft {
             stopped: s.alerts.stopped,
             theme: s.theme,
             clock_24h: s.clock_24h,
+            month_first: s.month_first,
+            decimal_comma: s.decimal_comma,
             tray: s.tray,
             remember_window: s.remember_window,
             start_on: crate::autostart::get().on,
@@ -284,6 +294,8 @@ impl Draft {
             poll_seconds: poll.clamp(3, 600),
             theme: self.theme,
             clock_24h: self.clock_24h,
+            month_first: self.month_first,
+            decimal_comma: self.decimal_comma,
             tray: self.tray,
             remember_window: self.remember_window,
             rail_pinned: base.rail_pinned,
@@ -360,6 +372,8 @@ pub struct SettingsView {
     draft: Draft,
     saved: Draft,
     test: Arc<Mutex<Option<Test>>>,
+    /// Looking for Cumulus MX on the local network, or what was found.
+    find: Arc<Mutex<Option<Finding>>>,
     message: Option<(bool, String, Instant)>,
     confirm_clear: bool,
     busy_since: Option<Instant>,
@@ -390,6 +404,7 @@ impl SettingsView {
             draft: Draft::from(s),
             saved: Draft::from(s),
             test: Arc::new(Mutex::new(None)),
+            find: Arc::new(Mutex::new(None)),
             message: None,
             confirm_clear: false,
             busy_since: None,
@@ -517,7 +532,7 @@ impl SettingsView {
             ui.spacing_mut().item_spacing.y = 24.0;
             let first_run = !snap.demo && self.saved.url.trim().is_empty() && self.saved.dayfile.trim().is_empty() && snap.days.is_empty();
             if first_run {
-                ui::notice(ui, "Welcome to Isobar. Enter your Cumulus MX address below, test it, then save. To look around first, try the demo station: it has eight years of made-up weather.");
+                ui::notice(ui, "Welcome to Isobar. Enter your Cumulus MX address below (or press Find my station to look for it), test it, then save. To look around first, try the demo station: it has eight years of made-up weather.");
                 ui.add_space(-12.0);
                 demo = ui::button(ui, "Try the demo station", Kind::Secondary).clicked();
             }
@@ -562,6 +577,29 @@ impl SettingsView {
                     let opts = [(true, "24-hour (16:52)".to_string()), (false, "12-hour (4:52 PM)".to_string())];
                     if ui::select(ui, "clock", &mut self.draft.clock_24h, &opts, 180.0) {
                         crate::format::set_24h(self.draft.clock_24h);
+                    }
+                });
+                ui::columns(ui, 2, 16.0, false, |i, ui| {
+                    if i == 0 {
+                        ui::field(ui, "Dates", None, |ui| {
+                            let opts = [
+                                (false, "Day first (14 Oct 2026)".to_string()),
+                                (true, "Month first (Oct 14, 2026)".to_string()),
+                            ];
+                            if ui::select(ui, "dates", &mut self.draft.month_first, &opts, 220.0) {
+                                crate::format::set_style(self.draft.month_first, self.draft.decimal_comma);
+                            }
+                        });
+                    } else {
+                        ui::field(ui, "Decimal mark", None, |ui| {
+                            let opts = [
+                                (false, "Point (12.5)".to_string()),
+                                (true, "Comma (12,5)".to_string()),
+                            ];
+                            if ui::select(ui, "decimals", &mut self.draft.decimal_comma, &opts, 180.0) {
+                                crate::format::set_style(self.draft.month_first, self.draft.decimal_comma);
+                            }
+                        });
                     }
                 });
                 ui.add_space(6.0);
@@ -717,7 +755,27 @@ impl SettingsView {
                 if ui::button(ui, "Test connection", Kind::Secondary).clicked() && !running {
                     self.start_test(ui.ctx());
                 }
+                let finding = matches!(*self.find.lock().unwrap(), Some(Finding::Running));
+                if ui::button(
+                    ui,
+                    if finding {
+                        "Looking…"
+                    } else {
+                        "Find my station"
+                    },
+                    Kind::Secondary,
+                )
+                .on_hover_text(
+                    "Look for Cumulus MX on this computer and the local network (port 8998).",
+                )
+                .clicked()
+                    && !finding
+                    && !self.demo
+                {
+                    self.start_find(ui.ctx());
+                }
             });
+            self.found(ui, p);
             let state = self.test.lock().unwrap();
             match state.as_ref().map(|t| match t {
                 Test::Running => None,
@@ -1075,6 +1133,88 @@ impl SettingsView {
                     self.query.clear();
                 }
             }
+        }
+    }
+
+    fn start_find(&mut self, ctx: &egui::Context) {
+        *self.find.lock().unwrap() = Some(Finding::Running);
+        let slot = self.find.clone();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let me = isobar_core::mx::local_address();
+            let found = isobar_core::mx::find_stations(
+                &isobar_core::mx::neighbours(me),
+                isobar_core::mx::MX_PORT,
+            );
+            *slot.lock().unwrap() = Some(Finding::Done(found, me));
+            ctx.request_repaint();
+        });
+    }
+
+    /// What "Find my station" found, each with a button to use it.
+    fn found(&mut self, ui: &mut Ui, p: &Palette) {
+        let mut pick: Option<String> = None;
+        {
+            let state = self.find.lock().unwrap();
+            match state.as_ref() {
+                None => {}
+                Some(Finding::Running) => {
+                    ui::text(
+                        ui,
+                        "Looking for Cumulus MX on this computer and the local network. This takes a few seconds…",
+                        theme::body(14.0),
+                        p.ink2,
+                    );
+                }
+                Some(Finding::Done(found, me)) if found.is_empty() => {
+                    let net = me.map_or("this computer".to_string(), |ip| {
+                        let [a, b, c, _] = ip.octets();
+                        format!("this computer and the network {a}.{b}.{c}.x")
+                    });
+                    ui::para(
+                        ui,
+                        format!(
+                            "No Cumulus MX found on {net} at port 8998. Check MX is running, and that its computer is on the same network as this one. If MX uses another port, or the station is somewhere else, type its address above."
+                        ),
+                        theme::body(14.0),
+                        p.heat,
+                        700.0,
+                    );
+                }
+                Some(Finding::Done(found, _)) => {
+                    ui::text(
+                        ui,
+                        if found.len() == 1 {
+                            "Found Cumulus MX:"
+                        } else {
+                            "Found these:"
+                        },
+                        theme::medium(14.0),
+                        p.ok,
+                    );
+                    for f in found {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 12.0;
+                            ui::text(ui, &f.url, theme::medium(14.0), p.ink);
+                            let about = match (&f.version, &f.reading) {
+                                (Some(v), Some(t)) => format!("MX {v}, {t} now"),
+                                (Some(v), None) => format!("MX {v}"),
+                                _ => "asks for a login".into(),
+                            };
+                            ui::small(ui, about, p.ink2);
+                            let using = self.draft.url.trim() == f.url;
+                            if ui::chip(ui, if using { "In use" } else { "Use this" }, using)
+                                .clicked()
+                            {
+                                pick = Some(f.url.clone());
+                            }
+                        });
+                    }
+                }
+            }
+        }
+        if let Some(url) = pick {
+            self.draft.url = url;
         }
     }
 

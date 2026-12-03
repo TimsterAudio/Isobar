@@ -47,7 +47,7 @@ impl AlertTracker {
             if t <= limit && self.frost_day != Some(today) {
                 self.frost_day = Some(today);
                 out.push((
-                    format!("Down to {t:.1}{tu}"),
+                    format!("Down to {}{tu}", crate::format::num(Some(t), 1)),
                     format!("{station}: frost risk tonight."),
                 ));
             }
@@ -57,7 +57,7 @@ impl AlertTracker {
             if t >= limit && self.heat_day != Some(today) {
                 self.heat_day = Some(today);
                 out.push((
-                    format!("Up to {t:.1}{tu}"),
+                    format!("Up to {}{tu}", crate::format::num(Some(t), 1)),
                     format!("{station}: above your {limit:.0}{tu} heat alert."),
                 ));
             }
@@ -85,7 +85,11 @@ impl AlertTracker {
                 if dry_long_enough {
                     out.push((
                         "Rain has started".into(),
-                        format!("{station}: {rate:.1} {}/h.", r.units.rain),
+                        format!(
+                            "{station}: {} {}/h.",
+                            crate::format::num(Some(rate), 1),
+                            r.units.rain
+                        ),
                     ));
                 }
                 self.last_wet = Some(now);

@@ -152,9 +152,9 @@ pub fn wind_rose(ui: &mut Ui, size: f32, counts: &[usize; 16], total: usize, max
             let deg = (d.x.atan2(-d.y) / TAU * 360.0).rem_euclid(360.0) as f64;
             let i = isobar_core::analytics::compass_index(deg);
             response.on_hover_text_at_pointer(format!(
-                "{}: {:.1}% of {} days",
+                "{}: {}% of {} days",
                 COMPASS16[i],
-                share(i) * 100.0,
+                crate::format::num(Some(share(i) * 100.0), 1),
                 total
             ));
         }

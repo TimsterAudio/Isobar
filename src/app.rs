@@ -157,6 +157,7 @@ impl IsobarApp {
         theme::install(&cc.egui_ctx);
         apply_theme(&cc.egui_ctx, settings.theme);
         format::set_24h(settings.clock_24h);
+        format::set_style(settings.month_first, settings.decimal_comma);
         let first_run = paths.is_some()
             && !settings.has_station()
             && settings.dayfile().is_none()
@@ -611,6 +612,7 @@ impl IsobarApp {
         let _ = next.save(&Paths::locate().settings);
         apply_theme(ctx, next.theme);
         format::set_24h(next.clock_24h);
+        format::set_style(next.month_first, next.decimal_comma);
         self.settings = next.clone();
         self.worker
             .send(crate::worker::Cmd::Settings(Box::new(next.clone())));
@@ -937,6 +939,7 @@ impl IsobarApp {
         let result = self.store_settings(&next);
         apply_theme(ctx, next.theme);
         format::set_24h(next.clock_24h);
+        format::set_style(next.month_first, next.decimal_comma);
         self.settings = next.clone();
         self.worker
             .send(crate::worker::Cmd::Settings(Box::new(next)));

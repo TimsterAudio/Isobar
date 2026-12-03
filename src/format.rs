@@ -1,4 +1,6 @@
-//! Text for numbers, dates and times. Dates are day first ("14 Oct 2026").
+//! Text for numbers, dates and times. Dates are day first ("14 Oct 2026")
+//! unless Settings says month first; the decimal mark is a point unless it
+//! says a comma.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -22,22 +24,91 @@ pub const MONTHS_LONG: [&str; 12] = [
     "December",
 ];
 
+#[cfg(not(test))]
+static MONTH_FIRST: AtomicBool = AtomicBool::new(false);
+#[cfg(not(test))]
+static COMMA: AtomicBool = AtomicBool::new(false);
+
+// Tests run side by side, so each keeps its own choice.
+#[cfg(test)]
+thread_local! {
+    static STYLE: std::cell::Cell<(bool, bool)> = const { std::cell::Cell::new((false, false)) };
+}
+
+/// Choose month-first dates ("Oct 14") and a decimal comma ("12,5")
+/// everywhere (the printed reports take the date order only).
+pub fn set_style(month_first: bool, comma: bool) {
+    #[cfg(not(test))]
+    {
+        MONTH_FIRST.store(month_first, Ordering::Relaxed);
+        COMMA.store(comma, Ordering::Relaxed);
+        isobar_core::style::set(month_first);
+    }
+    #[cfg(test)]
+    STYLE.with(|s| s.set((month_first, comma)));
+}
+
+pub fn month_first() -> bool {
+    #[cfg(not(test))]
+    return MONTH_FIRST.load(Ordering::Relaxed);
+    #[cfg(test)]
+    return STYLE.with(|s| s.get().0);
+}
+
+pub fn comma() -> bool {
+    #[cfg(not(test))]
+    return COMMA.load(Ordering::Relaxed);
+    #[cfg(test)]
+    return STYLE.with(|s| s.get().1);
+}
+
+/// A number written with a point, with the chosen decimal mark.
+pub fn decimal(s: String) -> String {
+    if comma() {
+        s.replace('.', ",")
+    } else {
+        s
+    }
+}
+
 /// "12.5", or "–" when missing.
 pub fn num(v: Option<f64>, digits: usize) -> String {
     match v {
         Some(x) if x.is_finite() => {
             let s = format!("{x:.digits$}");
             // Avoid "-0.0".
-            if s.trim_start_matches('-')
-                .chars()
-                .all(|c| c == '0' || c == '.')
-            {
-                s.trim_start_matches('-').to_string()
-            } else {
-                s.replace('-', "−")
-            }
+            decimal(
+                if s.trim_start_matches('-')
+                    .chars()
+                    .all(|c| c == '0' || c == '.')
+                {
+                    s.trim_start_matches('-').to_string()
+                } else {
+                    s.replace('-', "−")
+                },
+            )
         }
         _ => "–".into(),
+    }
+}
+
+/// "12,345": whole numbers with their thousands marked (a point between
+/// them where the decimal mark is a comma).
+pub fn thousands(v: f64) -> String {
+    let n = v.round() as i64;
+    let s = n.abs().to_string();
+    let sep = if comma() { '.' } else { ',' };
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push(sep);
+        }
+        out.push(c);
+    }
+    if n < 0 {
+        format!("−{out}")
+    } else {
+        out
     }
 }
 
@@ -56,14 +127,27 @@ pub fn signed(v: Option<f64>, digits: usize) -> String {
     }
 }
 
-/// "14 Oct 2026".
+/// "14 Oct 2026", or "Oct 14, 2026".
 pub fn nice_date(d: NaiveDate) -> String {
-    format!("{} {} {}", d.day(), MONTHS[d.month0() as usize], d.year())
+    if month_first() {
+        format!("{} {}, {}", MONTHS[d.month0() as usize], d.day(), d.year())
+    } else {
+        format!("{} {} {}", d.day(), MONTHS[d.month0() as usize], d.year())
+    }
 }
 
-/// "14 Oct".
+/// "14 Oct", or "Oct 14".
 pub fn short_date(d: NaiveDate) -> String {
-    format!("{} {}", d.day(), MONTHS[d.month0() as usize])
+    day_month(d.day(), d.month0() as usize)
+}
+
+/// A day of a month (0 is January) in the chosen order: "14 Oct" or "Oct 14".
+pub fn day_month(day: u32, month0: usize) -> String {
+    if month_first() {
+        format!("{} {day}", MONTHS[month0 % 12])
+    } else {
+        format!("{day} {}", MONTHS[month0 % 12])
+    }
 }
 
 /// "October 2026".
@@ -296,5 +380,22 @@ mod tests {
         assert_eq!(ago(Some(1000), 4000), "just now");
         assert_eq!(ago(Some(1000), 1000 + 3 * 3_600_000), "3 h ago");
         assert_eq!(ago(None, 0), "never");
+    }
+
+    #[test]
+    fn other_countries() {
+        // Both settings in one test, since the choice is global.
+        let d = NaiveDate::from_ymd_opt(2026, 10, 4).unwrap();
+        set_style(true, true);
+        assert_eq!(nice_date(d), "Oct 4, 2026");
+        assert_eq!(short_date(d), "Oct 4");
+        assert_eq!(num(Some(12.345), 1), "12,3");
+        assert_eq!(num(Some(-0.01), 1), "0,0");
+        assert_eq!(signed(Some(1.24), 1), "+1,2");
+        assert_eq!(thousands(43_000.0), "43.000");
+        set_style(false, false);
+        assert_eq!(nice_date(d), "4 Oct 2026");
+        assert_eq!(num(Some(12.345), 1), "12.3");
+        assert_eq!(thousands(-1_234_567.0), "−1,234,567");
     }
 }
