@@ -13,6 +13,7 @@ use isobar_core::{DayRecord, LiveReading, Units};
 use crate::format;
 use crate::settings::{Paths, Settings, ThemeChoice};
 use crate::theme::{self, Palette};
+use crate::ui;
 use crate::views;
 use crate::worker::{Handle, Samples, Status};
 
@@ -352,48 +353,17 @@ impl IsobarApp {
             });
         });
         ui.add_space(22.0);
-        for route in Route::ALL {
-            let on = self.route == route;
-            let (rect, resp) =
-                ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
-            let hovered = resp.hovered();
-            if on || hovered {
-                ui.painter().rect_filled(
-                    rect,
-                    CornerRadius::same(theme::RADIUS),
-                    if on { p.sheet } else { p.faint },
-                );
-            }
-            if on {
-                ui.painter().rect_filled(
-                    Rect::from_min_size(
-                        pos2(rect.left() + 4.0, rect.top() + 10.0),
-                        vec2(3.0, rect.height() - 20.0),
-                    ),
-                    2,
-                    p.trace,
-                );
-            }
-            let label = ui.painter().text(
-                pos2(rect.left() + 14.0, rect.center().y),
-                Align2::LEFT_CENTER,
-                route.label(),
-                theme::medium(15.0),
-                if on || hovered { p.ink } else { p.ink2 },
-            );
-            if route == Route::Health && views::health::issues(snap, &self.settings) > 0 {
-                ui.painter().circle_filled(
-                    pos2(label.right() + 8.0, label.center().y),
-                    3.5,
-                    p.warn,
-                );
-            }
-            if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-                self.route = route;
-                picked = true;
-            }
-            ui.add_space(2.0);
-        }
+        // Room down to the status line; the list scrolls if a long page's
+        // sections need more.
+        let room = (top + height - 48.0 - ui.cursor().top()).max(80.0);
+        egui::ScrollArea::vertical()
+            .id_salt("rail-pages")
+            .max_height(room)
+            .auto_shrink([false, true])
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+            .show(ui, |ui| {
+                picked |= self.pages(ui, snap, &p);
+            });
 
         // Connection status, pinned to the bottom.
         let (dot, label) = self.status_line(snap, &p);
@@ -454,6 +424,64 @@ impl IsobarApp {
 
     /// The narrow strip left when the rail isn't pinned: the mark, a menu
     /// button and the status dot. Returns true if the menu button was pressed.
+    /// The pages, with the current one's sections under it.
+    fn pages(&mut self, ui: &mut egui::Ui, snap: &Snapshot, p: &Palette) -> bool {
+        let p = *p;
+        let mut picked = false;
+        for route in Route::ALL {
+            let on = self.route == route;
+            let (rect, resp) =
+                ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
+            let hovered = resp.hovered();
+            if on || hovered {
+                ui.painter().rect_filled(
+                    rect,
+                    CornerRadius::same(theme::RADIUS),
+                    if on { p.sheet } else { p.faint },
+                );
+            }
+            if on {
+                ui.painter().rect_filled(
+                    Rect::from_min_size(
+                        pos2(rect.left() + 4.0, rect.top() + 10.0),
+                        vec2(3.0, rect.height() - 20.0),
+                    ),
+                    2,
+                    p.trace,
+                );
+            }
+            let label = ui.painter().text(
+                pos2(rect.left() + 14.0, rect.center().y),
+                Align2::LEFT_CENTER,
+                route.label(),
+                theme::medium(15.0),
+                if on || hovered { p.ink } else { p.ink2 },
+            );
+            if route == Route::Health && views::health::issues(snap, &self.settings) > 0 {
+                ui.painter().circle_filled(
+                    pos2(label.right() + 8.0, label.center().y),
+                    3.5,
+                    p.warn,
+                );
+            }
+            if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                if on {
+                    // The page's name again: back to its top.
+                    if let Some(first) = ui::sections::of(ui.ctx(), route.label()).first() {
+                        ui::sections::go(ui.ctx(), &first.name);
+                    }
+                }
+                self.route = route;
+                picked = true;
+            }
+            ui.add_space(2.0);
+            if on {
+                picked |= section_links(ui, route, &p);
+            }
+        }
+        picked
+    }
+
     fn strip(&self, ui: &mut egui::Ui, snap: &Snapshot, height: f32) -> bool {
         let p = Palette::of(ui.ctx());
         let r = ui.max_rect();
@@ -757,6 +785,7 @@ impl eframe::App for IsobarApp {
                             ui.vertical(|ui| {
                                 ui.set_width(width);
                                 ui.spacing_mut().item_spacing.y = 24.0;
+                                ui::sections::begin(ui, self.route.label());
                                 match self.route {
                                     Route::Now => self.now.ui(ui, &snap, &self.settings, &mut go),
                                     Route::Forecast => self.forecast.ui(
@@ -797,6 +826,7 @@ impl eframe::App for IsobarApp {
                                     }
                                     Route::Demo => {}
                                 }
+                                ui::sections::end(ui.ctx());
                             });
                         });
                         ui.add_space(48.0);
@@ -860,5 +890,77 @@ impl IsobarApp {
         self.worker
             .send(crate::worker::Cmd::Settings(Box::new(next)));
         self.settings_view.saved(result);
+    }
+}
+
+/// The sections of the page on screen, indented under its name in the rail.
+/// True when one is clicked.
+fn section_links(ui: &mut egui::Ui, route: Route, p: &Palette) -> bool {
+    let list = ui::sections::of(ui.ctx(), route.label());
+    // A page of one section needs no list.
+    if list.len() < 2 {
+        return false;
+    }
+    let mut picked = false;
+    let gap = ui.spacing().item_spacing.y;
+    ui.add_space(-gap + 2.0);
+    for sec in &list {
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+        ui.add_space(-gap);
+        let hovered = resp.hovered();
+        if hovered {
+            ui.painter()
+                .rect_filled(rect, CornerRadius::same(theme::RADIUS), p.faint);
+        }
+        if sec.here {
+            ui.painter().rect_filled(
+                Rect::from_min_size(
+                    pos2(rect.left() + 15.0, rect.top() + 7.0),
+                    vec2(2.0, rect.height() - 14.0),
+                ),
+                1,
+                p.trace,
+            );
+        }
+        let font = theme::body(13.5);
+        let color = if sec.here || hovered { p.ink } else { p.ink2 };
+        // Long names are cut short with an ellipsis; the whole name is in
+        // the tooltip.
+        let width = rect.width() - 34.0;
+        let mut job =
+            egui::text::LayoutJob::simple_singleline(short(&sec.name).into(), font, color);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+        let galley = ui.painter().layout_job(job);
+        let cut = galley.elided;
+        ui.painter().galley(
+            pos2(rect.left() + 26.0, rect.center().y - galley.size().y / 2.0),
+            galley,
+            color,
+        );
+        let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+        let resp = if cut {
+            resp.on_hover_text(&sec.name)
+        } else {
+            resp
+        };
+        if resp.clicked() {
+            ui::sections::go(ui.ctx(), &sec.name);
+            picked = true;
+        }
+    }
+    ui.add_space(6.0);
+    picked
+}
+
+/// A shorter name in the rail for headings too long for it.
+fn short(name: &str) -> &str {
+    match name {
+        "Sharing with another computer" => "Sharing",
+        "Daily temperature range" => "Temperature range",
+        "Heating and cooling degree days" => "Degree days",
+        "MX alarms and the rain gauge" => "Alarms and rain gauge",
+        "Your station's climate" => "Station's climate",
+        "How each year compares" => "Each year",
+        _ => name,
     }
 }

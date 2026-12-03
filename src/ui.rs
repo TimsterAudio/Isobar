@@ -43,12 +43,173 @@ pub fn h1(ui: &mut Ui, text: &str) {
 }
 
 pub fn h2(ui: &mut Ui, text: &str) {
+    h2_listed(ui, text, text);
+}
+
+/// A section heading listed in the side rail under another name, for a
+/// heading that changes with what's chosen.
+pub fn h2_listed(ui: &mut Ui, text: &str, listed: &str) {
     let p = pal(ui);
-    ui.label(
+    let r = ui.label(
         egui::RichText::new(text)
             .font(theme::display(20.0))
             .color(p.ink),
     );
+    sections::heading(ui, listed, r.rect);
+}
+
+/// The sections of the page on screen, found from its headings as it's
+/// drawn, for the side rail to list under the page's name and jump to.
+pub mod sections {
+    use eframe::egui::{self, Align, Context, Id, Rect, Ui};
+
+    /// One section heading.
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct Section {
+        pub name: String,
+        /// Whether the page is scrolled to this one (it's the last heading
+        /// in the top part of the view).
+        pub here: bool,
+    }
+
+    #[derive(Clone, Default)]
+    struct State {
+        /// The page whose headings are being gathered, while it's drawn.
+        page: Option<&'static str>,
+        found: Vec<(String, f32)>,
+        view: Option<Rect>,
+        /// The last page drawn and its sections.
+        shown: Option<(&'static str, Vec<Section>)>,
+        /// A section to scroll to when its heading is next drawn.
+        target: Option<String>,
+        /// The section last clicked in the rail, marked as the one in view
+        /// until the page is scrolled by hand (a short last section can't
+        /// reach the top of the view).
+        chosen: Option<String>,
+    }
+
+    fn id() -> Id {
+        Id::new("page-sections")
+    }
+
+    fn with<R>(ctx: &Context, f: impl FnOnce(&mut State) -> R) -> R {
+        ctx.data_mut(|d| f(d.get_temp_mut_or_default::<State>(id())))
+    }
+
+    /// Start gathering the headings of `page`, inside its scroll area.
+    pub fn begin(ui: &Ui, page: &'static str) {
+        let view = ui.clip_rect();
+        with(ui.ctx(), |s| {
+            if s.shown.as_ref().is_some_and(|(p, _)| *p != page) {
+                s.target = None;
+                s.chosen = None;
+            }
+            s.page = Some(page);
+            s.found.clear();
+            s.view = Some(view);
+        });
+    }
+
+    /// The page is drawn: its headings become the list.
+    pub fn end(ctx: &Context) {
+        let by_hand = ctx.input(|i| {
+            i.pointer.any_down()
+                || i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::MouseWheel { .. } | egui::Event::Key { pressed: true, .. }
+                    )
+                })
+        });
+        let changed = with(ctx, |s| {
+            if by_hand {
+                s.chosen = None;
+            }
+            let Some(page) = s.page.take() else {
+                return false;
+            };
+            // The section in view: the lowest heading in the top third, or
+            // the first if none has reached it. Side-by-side panels share a
+            // top; the first of them counts.
+            let line = s.view.map_or(f32::MAX, |v| v.top() + v.height() / 3.0);
+            let top = s
+                .found
+                .iter()
+                .map(|(_, y)| *y)
+                .filter(|y| *y <= line)
+                .fold(f32::MIN, f32::max);
+            let here = s
+                .found
+                .iter()
+                .position(|(_, y)| (*y - top).abs() < 4.0)
+                .unwrap_or(0);
+            let here = s
+                .chosen
+                .as_ref()
+                .and_then(|c| s.found.iter().position(|(n, _)| n == c))
+                .unwrap_or(here);
+            let list: Vec<Section> = s
+                .found
+                .iter()
+                .enumerate()
+                .map(|(k, (name, _))| Section {
+                    name: name.clone(),
+                    here: k == here,
+                })
+                .collect();
+            // A heading that didn't draw this time can't be scrolled to.
+            if s.target
+                .as_ref()
+                .is_some_and(|t| !list.iter().any(|x| &x.name == t))
+            {
+                s.target = None;
+            }
+            let next = Some((page, list));
+            let changed = s.shown != next;
+            s.shown = next;
+            changed
+        });
+        if changed {
+            ctx.request_repaint();
+        }
+    }
+
+    pub(super) fn heading(ui: &Ui, name: &str, rect: Rect) {
+        let go = with(ui.ctx(), |s| {
+            if s.page.is_none() || s.found.iter().any(|(n, _)| n == name) {
+                return false;
+            }
+            s.found.push((name.to_string(), rect.top()));
+            if s.target.as_deref() == Some(name) {
+                s.target = None;
+                true
+            } else {
+                false
+            }
+        });
+        if go {
+            // The top of the panel round the heading, with a little paper above.
+            let to = Rect::from_min_max(rect.min - egui::vec2(0.0, 36.0), rect.max);
+            ui.scroll_to_rect(to, Some(Align::TOP));
+        }
+    }
+
+    /// The sections of `page`, as last drawn.
+    pub fn of(ctx: &Context, page: &str) -> Vec<Section> {
+        with(ctx, |s| match &s.shown {
+            Some((p, list)) if *p == page => list.clone(),
+            _ => Vec::new(),
+        })
+    }
+
+    /// Scroll to the section called `name`.
+    pub fn go(ctx: &Context, name: &str) {
+        with(ctx, |s| {
+            s.target = Some(name.to_string());
+            s.chosen = Some(name.to_string());
+        });
+        ctx.request_repaint();
+    }
 }
 
 pub fn muted(ui: &mut Ui, text: impl Into<String>) -> Response {
@@ -760,4 +921,39 @@ pub fn stats(ui: &mut Ui, stats: &[Stat]) {
             rule(ui, p.grid);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sections_follow_headings() {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        let frame = |ctx: &egui::Context| {
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                sections::begin(ui, "Settings");
+                h2(ui, "Station");
+                h2_listed(ui, "Rain, whole year", "Year against year");
+                // A heading drawn twice is listed once.
+                h2(ui, "Station");
+                sections::end(ui.ctx());
+            });
+            out.textures_delta.clear();
+        };
+        frame(&ctx);
+        let list = sections::of(&ctx, "Settings");
+        let names: Vec<&str> = list.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Station", "Year against year"]);
+        // Both are in the top third: the lower one is in view.
+        assert!(list[1].here && !list[0].here);
+        // Another page has none of these.
+        assert!(sections::of(&ctx, "Insights").is_empty());
+        // A section chosen in the rail is marked until the page is scrolled.
+        sections::go(&ctx, "Station");
+        frame(&ctx);
+        let list = sections::of(&ctx, "Settings");
+        assert!(list[0].here && !list[1].here);
+    }
 }

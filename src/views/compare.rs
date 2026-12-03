@@ -166,7 +166,7 @@ impl Compare {
         let chart_panel = |ui: &mut Ui| {
             ui::panel(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui::h2(ui, &title);
+                    ui::h2_listed(ui, &title, "Year against year");
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 14.0;
                         ui::key(ui, "Other years", p.grid, ui::KeyMark::Line);

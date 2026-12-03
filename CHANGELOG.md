@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Sections in the side rail (Z16):** the page on screen lists its sections under its name, indented in smaller type; click one to jump to it. A violet mark follows the section in view as you scroll (or stays on the one clicked, for a short last section that can't reach the top), and clicking the page's name again goes back to its top. Found from each panel's heading as the page draws, so new panels join the list without anything else to change. The page list scrolls if a long one doesn't fit a small window.
+
 ## 0.8.1 – 2026-12-03
 
 - **The window opens where you left it (Z15):** same size, place and screen, maximised or not, so Isobar comes up in the same spot when it starts with the computer. Kept per computer in `window.json` beside `folder.json`, never in a shared folder. Written once the window has been still for two seconds and at exit; a minimised window's place is ignored. On Windows the place is skipped if no screen would show the title bar (a monitor unplugged since), and Windows places it instead; under Wayland only the size applies. Settings → Appearance → Open the window where I left it turns it off. (eframe's own window memory needs its `persistence` feature, which Isobar doesn't build with, so `persist_window` did nothing before.)
