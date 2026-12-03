@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.8.1 – 2026-12-03
+
+- **The window opens where you left it (Z15):** same size, place and screen, maximised or not, so Isobar comes up in the same spot when it starts with the computer. Kept per computer in `window.json` beside `folder.json`, never in a shared folder. Written once the window has been still for two seconds and at exit; a minimised window's place is ignored. On Windows the place is skipped if no screen would show the title bar (a monitor unplugged since), and Windows places it instead; under Wayland only the size applies. Settings → Appearance → Open the window where I left it turns it off. (eframe's own window memory needs its `persistence` feature, which Isobar doesn't build with, so `persist_window` did nothing before.)
+
 ## 0.8.0 – 2026-11-23
 
 - **The user guide as a PDF:** each release now includes `isobar-user-guide.pdf` (A4, printed by Chrome from the guide with the app's own fonts) beside `isobar-user-guide.zip`. `docs/guide-pdf.cjs` makes it.

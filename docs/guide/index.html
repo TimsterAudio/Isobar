@@ -329,7 +329,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
     <div class="meta">
       <span>For <b>Windows and Linux</b></span>
       <span>Checked against <b>Cumulus MX 5.1.5</b></span>
-      <span>Guide covers <b>Isobar 0.8.0</b> (23 November 2026)</span>
+      <span>Guide covers <b>Isobar 0.8.1</b> (3 December 2026)</span>
     </div>
   </div>
 
@@ -428,6 +428,10 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
     <figure class="shot"><img src="img/rail-folded.webp" alt="The rail folded to a thin strip on the left" loading="lazy"><figcaption>Folded: the charts get the room.</figcaption></figure>
     <figure class="shot"><img src="img/rail-peek.webp" alt="The rail sliding out over the screen, with a pin button" loading="lazy"><figcaption>Point at the strip and it slides out. The pin keeps it there.</figcaption></figure>
   </div>
+  <h3>Where the window opens</h3>
+  <p>Isobar opens where you left it: the same size, the same place, on the same screen, and maximised if it was. Put it where you like once and it goes back there every time, which is the whole point if it starts with the computer and you'd rather not rearrange the desk each morning.</p>
+  <p>To have it start with the computer on Windows, press <b>Win + R</b>, type <code>shell:startup</code>, and put a shortcut to <code>isobar-windows-x64.exe</code> in the folder that opens. On Linux, most desktops have a Startup Applications (or Autostart) setting to add it to.</p>
+  <p>If the screen it was on has gone (a laptop off its dock, say), Windows puts it on one that's there instead. On Linux under Wayland the desktop decides where windows go, so Isobar keeps the size but not the place. Settings → Appearance → <b>Open the window where I left it</b> turns it off, and Isobar opens at its usual size in the usual spot.</p>
   <h3>Light and dark</h3>
   <p>Settings → Appearance → <b>Theme</b>: Match system, Light or Dark. Light is pale green-grey chart paper with slate ink; dark is the same instrument after hours. The violet "pen" colour is kept for the main recorded line on each chart, so your eye knows where to land.</p>
   <p>Four more, each with one look whatever the system says:</p>
@@ -440,7 +444,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <figure class="shot"><img src="img/themes.webp" alt="The Now screen in Warm paper, High contrast, Night and Blueprint" loading="lazy"><figcaption>Warm paper, High contrast, Night and Blueprint.</figcaption></figure>
   <h3>Units</h3>
   <p>Isobar shows your station's own units unless you pick others in Settings → Appearance → <b>Units</b>: temperature in °C or °F, rain in mm or inches, wind in km/h, m/s, mph or knots, and pressure in hPa, mb, inHg or kPa. Each one can be chosen on its own, so °C with inches of rain is fine if that's how your household thinks. Everything follows, from the big reading to the reports, the forecast and the alert levels. The history stays stored the way MX sends it, so switching back and forth loses nothing.</p>
-  <figure class="shot half"><img src="img/settings-5.webp" alt="Appearance settings: theme, the four unit choices, times and the tray readout" loading="lazy"></figure>
+  <figure class="shot half"><img src="img/settings-5.webp" alt="Appearance settings: theme, the four unit choices, times, the tray readout and opening the window where you left it" loading="lazy"></figure>
 </section>
 
 <!-- ============================================================ now -->
@@ -865,7 +869,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <ul>
     <li><b>Alerts</b>: see <a href="#alerts">Alerts</a>.</li>
     <li><b>Now screen</b>: tick the cards you want. "Put the cards back in the usual order" undoes your dragging.</li>
-    <li><b>Appearance</b>: theme (Match system, Light, Dark, Warm paper, High contrast, Night or Blueprint), units (the station's, or your own for temperature, rain, wind and pressure; see <a href="#around">Finding your way around</a>), times (24-hour 16:52, or 12-hour 4:52 PM), and the readout in the system tray (see <a href="#now">Now</a>).</li>
+    <li><b>Appearance</b>: theme (Match system, Light, Dark, Warm paper, High contrast, Night or Blueprint), units (the station's, or your own for temperature, rain, wind and pressure; see <a href="#around">Finding your way around</a>), times (24-hour 16:52, or 12-hour 4:52 PM), the readout in the system tray (see <a href="#now">Now</a>), and whether the window opens where you left it (see <a href="#around">Finding your way around</a>).</li>
     <li><b>Nightly backup</b>: the time each day Isobar writes a safe copy of the history and settings for your backup program, how many copies to keep, and <b>Back up now</b> (see <a href="#storage">Where Isobar keeps things</a>).</li>
     <li><b>Isobar's files</b>: where your settings, history and reports are, and a button to keep them all in one folder you choose (see <a href="#storage">Where Isobar keeps things</a>).</li>
     <li><b>Sharing with another computer</b>: a folder both computers can reach for the settings and the tank record (see <a href="#backup">Backups and a second computer</a>).</li>
@@ -937,7 +941,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
       <tr><td>Reports</td><td><code>Documents\Isobar reports\</code></td><td><code>~/Documents/Isobar reports/</code></td></tr>
     </tbody>
   </table></div>
-  <p>On Windows, <code>%APPDATA%</code> is usually <code>C:\Users\<i>you</i>\AppData\Roaming</code>. Paste <code>%APPDATA%\app.isobar.desktop</code> into Explorer's address bar to go straight there. With a folder chosen, a small <code>folder.json</code> stays in the usual settings place, so Isobar knows where to look when it starts.</p>
+  <p>On Windows, <code>%APPDATA%</code> is usually <code>C:\Users\<i>you</i>\AppData\Roaming</code>. Paste <code>%APPDATA%\app.isobar.desktop</code> into Explorer's address bar to go straight there. With a folder chosen, a small <code>folder.json</code> stays in the usual settings place, so Isobar knows where to look when it starts. Beside it, <code>window.json</code> remembers the window's size and place on this computer; it never goes in a shared folder, since the other computer's screens are its own business.</p>
   <h3>settings.json</h3>
   <p>A few kilobytes: station address and username, latitude and longitude, tank setup and known level, card order, alerts, theme. The MX password isn't in it: that's in the system's keychain, unless the computer has none.</p>
   <h3>isobar.sqlite</h3>
@@ -1162,6 +1166,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <div class="tbl"><table>
     <thead><tr><th>Date</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td>3 Dec 2026</td><td>The window opens where you left it, with how to start Isobar with the computer. Isobar 0.8.1 released.</td></tr>
       <tr><td>23 Nov 2026</td><td>The guide as a PDF, <code>isobar-user-guide.pdf</code>, with each release.</td></tr>
       <tr><td>23 Nov 2026</td><td>Isobar 0.8.0 released, with the change below.</td></tr>
       <tr><td>9 Nov 2026</td><td>Steadier thermograph scales (at least −5° to 25°, and rain in 10, 25 and 50 mm steps); a readout in the system tray; the MX password in the system's keychain; settings and the tank record shared with a second computer.</td></tr>

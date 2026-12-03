@@ -125,6 +125,8 @@ pub struct IsobarApp {
     shared_checked: std::time::Instant,
     /// A save didn't reach the shared folder.
     shared_behind: bool,
+    /// Follows the window's size and place, to open there next time.
+    window: crate::window::Keeper,
 }
 
 /// What `snapshot` converted last time, and what from.
@@ -159,6 +161,8 @@ impl IsobarApp {
             .as_ref()
             .and_then(|p| p.shared_settings())
             .and_then(|f| modified(&f));
+        let window =
+            crate::window::Keeper::new(crate::window::load().filter(|_| settings.remember_window));
         IsobarApp {
             settings_view: views::settings::SettingsView::new(&settings),
             worker,
@@ -187,6 +191,7 @@ impl IsobarApp {
             shared_seen,
             shared_checked: std::time::Instant::now(),
             shared_behind: false,
+            window,
         }
     }
 
@@ -627,12 +632,21 @@ pub fn apply_theme(ctx: &egui::Context, t: ThemeChoice) {
 }
 
 impl eframe::App for IsobarApp {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if self.settings.remember_window {
+            self.window.flush();
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let p = Palette::of(&ctx);
         let snap = self.snapshot();
         self.keep_tray(&ctx, &snap);
         self.watch_shared(&ctx);
+        if self.settings.remember_window {
+            self.window.watch(&ctx);
+        }
         // Keep "updated 5 s ago" ticking.
         ctx.request_repaint_after(Duration::from_secs(1));
 

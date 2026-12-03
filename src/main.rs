@@ -18,6 +18,7 @@ mod theme;
 mod tray;
 mod ui;
 mod views;
+mod window;
 mod worker;
 
 use eframe::egui;
@@ -70,8 +71,12 @@ fn main() -> eframe::Result {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Isobar")
         .with_app_id("isobar")
-        .with_inner_size([1440.0, 960.0])
+        .with_inner_size(window::USUAL)
         .with_min_inner_size([900.0, 600.0]);
+    let place = window::load().filter(|_| settings.remember_window);
+    if let Some(place) = &place {
+        viewport = window::apply(viewport, place);
+    }
     if let Some(icon) = icon {
         viewport = viewport.with_icon(icon);
     }
@@ -79,7 +84,6 @@ fn main() -> eframe::Result {
         "Isobar",
         eframe::NativeOptions {
             viewport,
-            persist_window: true,
             ..Default::default()
         },
         Box::new(move |cc| {

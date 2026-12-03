@@ -42,6 +42,7 @@ struct Draft {
     theme: ThemeChoice,
     clock_24h: bool,
     tray: bool,
+    remember_window: bool,
     tanks: TankDraft,
     /// Cards turned off on Now. Their order is set by dragging on Now.
     hidden_cards: Vec<NowCard>,
@@ -210,6 +211,7 @@ impl Draft {
             theme: s.theme,
             clock_24h: s.clock_24h,
             tray: s.tray,
+            remember_window: s.remember_window,
             tanks: TankDraft::from(s.tanks.as_ref()),
             hidden_cards: s
                 .cards()
@@ -275,6 +277,7 @@ impl Draft {
             theme: self.theme,
             clock_24h: self.clock_24h,
             tray: self.tray,
+            remember_window: self.remember_window,
             rail_pinned: base.rail_pinned,
             latitude,
             longitude,
@@ -560,6 +563,20 @@ impl SettingsView {
                     )
                     .on_hover_text(problem);
                 }
+                ui.add_space(6.0);
+                ui.checkbox(
+                    &mut self.draft.remember_window,
+                    egui::RichText::new("Open the window where I left it").font(theme::body(15.0)),
+                );
+                ui::small(
+                    ui,
+                    if cfg!(windows) {
+                        "Same size, same place, same screen, maximised or not: handy when Isobar starts with the computer. If that screen has gone, Windows picks one."
+                    } else {
+                        "Same size and place, maximised or not: handy when Isobar starts with the computer. On Wayland the desktop chooses the place; the size still holds."
+                    },
+                    p.ink2,
+                );
             });
             self.files(ui, snap, &p);
             self.sharing(ui, snap, settings, &p);

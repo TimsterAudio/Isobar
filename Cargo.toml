@@ -3,7 +3,7 @@ members = ["crates/isobar-core"]
 
 [package]
 name = "isobar"
-version = "0.8.0"
+version = "0.8.1"
 description = "A desktop companion for Cumulus MX weather stations"
 edition = "2021"
 default-run = "isobar"
@@ -25,6 +25,7 @@ ab_glyph = "0.2"
 [target.'cfg(windows)'.dependencies]
 tray-icon = { version = "0.26", default-features = false }
 keyring = { version = "3.6", features = ["windows-native"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_HiDpi"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ksni = { version = "0.3", features = ["blocking"] }

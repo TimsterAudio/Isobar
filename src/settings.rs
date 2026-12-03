@@ -206,6 +206,8 @@ pub struct Settings {
     pub units: UnitChoice,
     /// A readout in the system tray.
     pub tray: bool,
+    /// Open the window where it was last left, at the same size.
+    pub remember_window: bool,
 }
 
 impl Default for Settings {
@@ -229,6 +231,7 @@ impl Default for Settings {
             backup: Backup::default(),
             units: UnitChoice::default(),
             tray: true,
+            remember_window: true,
         }
     }
 }

@@ -65,7 +65,7 @@ Field positions follow the [Cumulus wiki dayfile table](https://cumuluswiki.org/
 
 ## Where Isobar keeps things
 
-- **Settings:** `settings.json` in `%APPDATA%\app.isobar.desktop\` on Windows, `~/.config/app.isobar.desktop/` on Linux. An MX password goes in the system keychain (Windows Credential Manager, or the Secret Service on Linux), or stays in this file where there's no keychain. Settings → Sharing with another computer can keep this file and the tank record in a shared folder.
+- **Settings:** `settings.json` in `%APPDATA%\app.isobar.desktop\` on Windows, `~/.config/app.isobar.desktop/` on Linux. An MX password goes in the system keychain (Windows Credential Manager, or the Secret Service on Linux), or stays in this file where there's no keychain. Settings → Sharing with another computer can keep this file and the tank record in a shared folder. The window's size and place are in `window.json` beside it, on each computer.
 - **History:** `isobar.sqlite` in `%APPDATA%\app.isobar.desktop\` on Windows, `~/.local/share/app.isobar.desktop/` on Linux. Delete it to start fresh; it rebuilds from MX.
 
 ## Building it yourself
