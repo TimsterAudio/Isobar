@@ -4,7 +4,7 @@ Everything that could be added, from the data the owner's Cumulus MX 5.1.5 stati
 
 ## Decisions so far (2026-12-03)
 
-- **Yes:** A1, A2, A3, B1, B2, B3, B4, B5, B6, B7, B8, C1, D1, D2, D3, D4, E1, E2, E3, F1, F2, G1, G2, H1, H2, H3, I1, I2, J1, J2, J3, K1, K3, K4, K5, L1, L2, L3, L4, L5, Z1, Z2, Z3, Z4, Z5, Z6, Z7, Z8, Z10, Z11, Z12, Z13, Z14, Z15, Z16
+- **Yes:** A1, A2, A3, B1, B2, B3, B4, B5, B6, B7, B8, C1, D1, D2, D3, D4, E1, E2, E3, F1, F2, G1, G2, H1, H2, H3, I1, I2, J1, J2, J3, K1, K3, K4, K5, L1, L2, L3, L4, L5, Z1, Z2, Z3, Z4, Z5, Z6, Z7, Z8, Z10, Z11, Z12, Z13, Z14, Z15, Z16, Z17
 - **No:** Z9 (the name stays)
 - **Undecided:** none
 
@@ -93,7 +93,8 @@ Changes to the views and anything not listed, added as the owner sends them.
 - [x] **Z14** A nightly backup copy of the history and settings, at a set time, that isn't held open, for the owner's evening backup run. — **Yes**, done 2026-11-04 (the owner's request): Settings → Nightly backup
 - [x] **Z13** Keep all of Isobar's files in one top-level folder of your choosing (My Documents, which is backed up), with Settings, History and Reports folders inside. — **Yes**, done 2026-11-03 (the owner's request): Settings → Isobar's files
 - [x] **Z15** Remember the window's size and position, so Isobar opens where it was left when it starts with the computer. — **Yes**, done 2026-12-03 (the owner's request): on by default, Settings → Appearance turns it off
-- [x] **Z16** Each page's sections listed under its name in the side rail, indented and smaller, to jump straight to one. — **Yes**, done 2026-12-03 (the owner's request)
+- [x] **Z16** Each page's sections listed under its name in the side rail, indented and smaller, to jump straight to one; a click on the page's name folds them away. — **Yes**, done 2026-12-03 (the owner's request)
+- [x] **Z17** Start with Windows from Settings, with a wait (30 s to 5 min) so the computer can settle first. — **Yes**, done 2026-12-03 (the owner's request); also at login on Linux
 - [-] **Z9** A new name: "Isobar" is used by several other apps. Ideas so far: Atmospherix, AClimatEyes. Means renaming the program, window, files and repository; settings and history can move with a one-time copy. *Build* (added 2026-10-22) — **No** (2026-11-09): the name stays
 - [x] **Z7** More colour themes beyond chart-paper light and dark (for example a warmer paper, a high-contrast theme, or ones matched to other instruments). *Build* (parked 2026-10-19; undecided again 2026-10-20) — **Yes**, done 2026-11-06: Warm paper, High contrast, Night and Blueprint
 

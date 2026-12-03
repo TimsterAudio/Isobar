@@ -8,6 +8,7 @@
 
 mod alerts;
 mod app;
+mod autostart;
 mod chart;
 mod dial;
 mod format;
@@ -28,6 +29,19 @@ use settings::{Paths, Settings};
 
 fn main() -> eframe::Result {
     let demo = std::env::args().any(|a| a == "--demo");
+    // Started with the computer: give it time to settle first.
+    let delayed = autostart::delay_arg();
+    if let Some(wait) = delayed.filter(|w| *w > 0) {
+        std::thread::sleep(std::time::Duration::from_secs(wait.into()));
+    }
+    // Opened by hand while that start waited: this one steps aside.
+    let _running = if demo { None } else { autostart::running() };
+    if !demo && _running.is_none() && delayed.is_some() {
+        return Ok(());
+    }
+    if !demo {
+        autostart::refresh();
+    }
     let (settings, paths, store) = if demo {
         let s = Settings {
             station_name: "Demo station".into(),

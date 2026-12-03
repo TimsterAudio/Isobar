@@ -423,7 +423,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <p>A small amber dot beside <b>Health</b> means something there wants a look: MX has gone quiet, MX says the station has stopped sending data, or an MX alarm has gone off. Routine notices like "a Cumulus update is available" don't count.</p>
 
   <h3>Jumping to a section</h3>
-  <p>Most pages are a stack of panels, and Insights alone has a dozen. The page you're on lists its sections under its name in the rail, indented and a little smaller; click one to jump straight to it. A violet mark shows the one you're looking at and follows as you scroll, so the rail doubles as a "you are here" map. Click the page's own name again to go back to its top. Now and Reports are one piece each, so they don't list anything.</p>
+  <p>Most pages are a stack of panels, and Insights alone has a dozen. The page you're on lists its sections under its name in the rail, indented and a little smaller; click one to jump straight to it. A violet mark shows the one you're looking at and follows as you scroll, so the rail doubles as a "you are here" map. Had enough of the list? Click the page's name again and it folds away (the little arrow beside the name turns sideways); click once more to bring it back. Another page opens with its list showing. Now and Reports are one piece each, so they don't list anything.</p>
   <figure class="shot half"><img src="img/rail-sections.webp" alt="The rail with Insights open: its sections listed underneath, Rain intensity marked as the one on screen" loading="lazy"><figcaption>Insights, jumped to Rain intensity.</figcaption></figure>
   <h3>Folding the rail away</h3>
   <p>Press <b>«</b> beside the Isobar name and the rail folds to a thin strip, giving the charts the whole window. Point at the strip and the rail slides out over the screen; press the pin to keep it open again. Isobar remembers which you prefer.</p>
@@ -433,7 +433,9 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   </div>
   <h3>Where the window opens</h3>
   <p>Isobar opens where you left it: the same size, the same place, on the same screen, and maximised if it was. Put it where you like once and it goes back there every time, which is the whole point if it starts with the computer and you'd rather not rearrange the desk each morning.</p>
-  <p>To have it start with the computer on Windows, press <b>Win + R</b>, type <code>shell:startup</code>, and put a shortcut to <code>isobar-windows-x64.exe</code> in the folder that opens. On Linux, most desktops have a Startup Applications (or Autostart) setting to add it to.</p>
+  <h3>Starting with the computer</h3>
+  <p>Settings → Appearance → <b>Start with Windows</b> (<b>Start when I log in</b> on Linux) opens Isobar each time you sign in. <b>Wait before starting</b> holds it back for 30 seconds up to 5 minutes, so the computer can finish booting and join the network before Isobar goes looking for the station; a minute is the starting choice, and five suits a computer that takes its time in the mornings. If you open Isobar yourself during the wait, the delayed start sees it's already open and quietly gives up, so you never end up with two.</p>
+  <p>Behind the scenes it's an entry called Isobar in the Windows start-up list (Task Manager → Startup apps shows it, and can turn it off too), or an <code>isobar.desktop</code> file in <code>~/.config/autostart</code> on Linux. It belongs to this computer, not the settings file, so a second computer sharing your settings doesn't start Isobar unless you tick it there as well. If you save a newer Isobar somewhere else, the entry follows it the first time you run it.</p>
   <p>If the screen it was on has gone (a laptop off its dock, say), Windows puts it on one that's there instead. On Linux under Wayland the desktop decides where windows go, so Isobar keeps the size but not the place. Settings → Appearance → <b>Open the window where I left it</b> turns it off, and Isobar opens at its usual size in the usual spot.</p>
   <h3>Light and dark</h3>
   <p>Settings → Appearance → <b>Theme</b>: Match system, Light or Dark. Light is pale green-grey chart paper with slate ink; dark is the same instrument after hours. The violet "pen" colour is kept for the main recorded line on each chart, so your eye knows where to land.</p>
@@ -447,7 +449,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <figure class="shot"><img src="img/themes.webp" alt="The Now screen in Warm paper, High contrast, Night and Blueprint" loading="lazy"><figcaption>Warm paper, High contrast, Night and Blueprint.</figcaption></figure>
   <h3>Units</h3>
   <p>Isobar shows your station's own units unless you pick others in Settings → Appearance → <b>Units</b>: temperature in °C or °F, rain in mm or inches, wind in km/h, m/s, mph or knots, and pressure in hPa, mb, inHg or kPa. Each one can be chosen on its own, so °C with inches of rain is fine if that's how your household thinks. Everything follows, from the big reading to the reports, the forecast and the alert levels. The history stays stored the way MX sends it, so switching back and forth loses nothing.</p>
-  <figure class="shot half"><img src="img/settings-5.webp" alt="Appearance settings: theme, the four unit choices, times, the tray readout and opening the window where you left it" loading="lazy"></figure>
+  <figure class="shot half"><img src="img/settings-5.webp" alt="Appearance settings: theme, the four unit choices, times, the tray readout, opening the window where you left it, and starting when you log in with a one-minute wait" loading="lazy"></figure>
 </section>
 
 <!-- ============================================================ now -->
@@ -872,7 +874,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <ul>
     <li><b>Alerts</b>: see <a href="#alerts">Alerts</a>.</li>
     <li><b>Now screen</b>: tick the cards you want. "Put the cards back in the usual order" undoes your dragging.</li>
-    <li><b>Appearance</b>: theme (Match system, Light, Dark, Warm paper, High contrast, Night or Blueprint), units (the station's, or your own for temperature, rain, wind and pressure; see <a href="#around">Finding your way around</a>), times (24-hour 16:52, or 12-hour 4:52 PM), the readout in the system tray (see <a href="#now">Now</a>), and whether the window opens where you left it (see <a href="#around">Finding your way around</a>).</li>
+    <li><b>Appearance</b>: theme (Match system, Light, Dark, Warm paper, High contrast, Night or Blueprint), units (the station's, or your own for temperature, rain, wind and pressure; see <a href="#around">Finding your way around</a>), times (24-hour 16:52, or 12-hour 4:52 PM), the readout in the system tray (see <a href="#now">Now</a>), whether the window opens where you left it, and starting with the computer after a wait (see <a href="#around">Finding your way around</a>).</li>
     <li><b>Nightly backup</b>: the time each day Isobar writes a safe copy of the history and settings for your backup program, how many copies to keep, and <b>Back up now</b> (see <a href="#storage">Where Isobar keeps things</a>).</li>
     <li><b>Isobar's files</b>: where your settings, history and reports are, and a button to keep them all in one folder you choose (see <a href="#storage">Where Isobar keeps things</a>).</li>
     <li><b>Sharing with another computer</b>: a folder both computers can reach for the settings and the tank record (see <a href="#backup">Backups and a second computer</a>).</li>
@@ -1169,6 +1171,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <div class="tbl"><table>
     <thead><tr><th>Date</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td>3 Dec 2026</td><td>Start with Windows (or at login on Linux), with a wait; a click on the page's name folds its sections away.</td></tr>
       <tr><td>3 Dec 2026</td><td>Each page's sections listed in the rail, to jump to.</td></tr>
       <tr><td>3 Dec 2026</td><td>The window opens where you left it, with how to start Isobar with the computer. Isobar 0.8.1 released.</td></tr>
       <tr><td>23 Nov 2026</td><td>The guide as a PDF, <code>isobar-user-guide.pdf</code>, with each release.</td></tr>

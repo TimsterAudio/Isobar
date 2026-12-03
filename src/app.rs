@@ -128,6 +128,9 @@ pub struct IsobarApp {
     shared_behind: bool,
     /// Follows the window's size and place, to open there next time.
     window: crate::window::Keeper,
+    /// The page whose sections are folded away in the rail, if any. Another
+    /// page opens with its sections showing.
+    folded: Option<Route>,
 }
 
 /// What `snapshot` converted last time, and what from.
@@ -193,6 +196,7 @@ impl IsobarApp {
             shared_checked: std::time::Instant::now(),
             shared_behind: false,
             window,
+            folded: None,
         }
     }
 
@@ -464,18 +468,49 @@ impl IsobarApp {
                     p.warn,
                 );
             }
-            if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            // The current page's sections fold away under a click on its
+            // name; an arrow shows which way they are.
+            let listed = on && ui::sections::of(ui.ctx(), route.label()).len() >= 2;
+            let folded = self.folded == Some(route);
+            if listed {
+                let c = pos2(rect.right() - 16.0, rect.center().y);
+                let colour = if hovered { p.ink } else { p.ink2 };
+                let points = if folded {
+                    vec![
+                        c + vec2(-2.0, -4.0),
+                        c + vec2(2.0, 0.0),
+                        c + vec2(-2.0, 4.0),
+                    ]
+                } else {
+                    vec![
+                        c + vec2(-4.0, -2.0),
+                        c + vec2(0.0, 2.0),
+                        c + vec2(4.0, -2.0),
+                    ]
+                };
+                ui.painter()
+                    .add(egui::Shape::line(points, Stroke::new(1.5, colour)));
+            }
+            let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+            let resp = if listed {
+                resp.on_hover_text(if folded {
+                    "Show this page's sections"
+                } else {
+                    "Hide this page's sections"
+                })
+            } else {
+                resp
+            };
+            if resp.clicked() {
                 if on {
-                    // The page's name again: back to its top.
-                    if let Some(first) = ui::sections::of(ui.ctx(), route.label()).first() {
-                        ui::sections::go(ui.ctx(), &first.name);
-                    }
+                    self.folded = if folded { None } else { Some(route) };
+                } else {
+                    self.route = route;
+                    picked = true;
                 }
-                self.route = route;
-                picked = true;
             }
             ui.add_space(2.0);
-            if on {
+            if on && !folded {
                 picked |= section_links(ui, route, &p);
             }
         }

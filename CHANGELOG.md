@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Start with Windows (Z17):** Settings → Appearance → Start with Windows (Start when I log in on Linux), with a wait of none, 30 seconds, 1, 2 or 5 minutes (1 minute to begin with) so the computer can settle first. An `Isobar` entry in the registry's `Run` key on Windows, an XDG autostart file on Linux, running Isobar with `--start-delay N`; it lives on the computer, not in `settings.json`, so a shared settings folder doesn't spread it. Each start points the entry at the program that's running, so a new version saved elsewhere carries on. A delayed start that finds Isobar already open (opened by hand during the wait) quits quietly; a lock file, `running.lock`, beside `folder.json` tells it.
+- **Fold a page's sections away:** clicking the current page's name in the rail now folds its section list (an arrow shows open or folded), and again brings it back; it used to go back to the page's top.
+
 - **Sections in the side rail (Z16):** the page on screen lists its sections under its name, indented in smaller type; click one to jump to it. A violet mark follows the section in view as you scroll (or stays on the one clicked, for a short last section that can't reach the top), and clicking the page's name again goes back to its top. Found from each panel's heading as the page draws, so new panels join the list without anything else to change. The page list scrolls if a long one doesn't fit a small window.
 
 ## 0.8.1 – 2026-12-03

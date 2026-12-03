@@ -43,6 +43,9 @@ struct Draft {
     clock_24h: bool,
     tray: bool,
     remember_window: bool,
+    /// Starting with the computer, read from the computer itself.
+    start_on: bool,
+    start_delay: u32,
     tanks: TankDraft,
     /// Cards turned off on Now. Their order is set by dragging on Now.
     hidden_cards: Vec<NowCard>,
@@ -212,6 +215,11 @@ impl Draft {
             clock_24h: s.clock_24h,
             tray: s.tray,
             remember_window: s.remember_window,
+            start_on: crate::autostart::get().on,
+            // A minute's wait unless already set otherwise.
+            start_delay: Some(crate::autostart::get())
+                .filter(|s| s.on)
+                .map_or(60, |s| s.delay),
             tanks: TankDraft::from(s.tanks.as_ref()),
             hidden_cards: s
                 .cards()
@@ -369,6 +377,8 @@ pub struct SettingsView {
     shared_msg: Option<(bool, String)>,
     /// Settings found in a shared folder, for the app to start using.
     pub adopt: Option<Settings>,
+    /// Showing the demo station: nothing changes on the computer.
+    demo: bool,
 }
 
 impl SettingsView {
@@ -398,6 +408,7 @@ impl SettingsView {
                 .unwrap_or_default(),
             shared_msg: None,
             adopt: None,
+            demo: false,
         }
     }
 
@@ -453,7 +464,17 @@ impl SettingsView {
                     ui.spacing_mut().item_spacing.x = 16.0;
                     let dirty = self.draft != self.saved;
                     if ui::button(ui, "Save settings", Kind::Primary).clicked() {
-                        match self.draft.to_settings(current) {
+                        let start = |d: &Draft| crate::autostart::Start {
+                            on: d.start_on,
+                            delay: d.start_delay,
+                        };
+                        let want = start(&self.draft);
+                        let started = if self.demo || want == start(&self.saved) {
+                            Ok(())
+                        } else {
+                            crate::autostart::set(want)
+                        };
+                        match started.and_then(|()| self.draft.to_settings(current)) {
                             Ok(s) => out = Some(s),
                             Err(e) => self.message = Some((false, e, Instant::now())),
                         }
@@ -486,6 +507,7 @@ impl SettingsView {
         worker: &Handle,
     ) -> bool {
         let mut demo = false;
+        self.demo = snap.demo;
         let p = Palette::of(ui.ctx());
         ui::h1(ui, "Settings");
         let width = ui.available_width().min(760.0);
@@ -574,6 +596,37 @@ impl SettingsView {
                         "Same size, same place, same screen, maximised or not: handy when Isobar starts with the computer. If that screen has gone, Windows picks one."
                     } else {
                         "Same size and place, maximised or not: handy when Isobar starts with the computer. On Wayland the desktop chooses the place; the size still holds."
+                    },
+                    p.ink2,
+                );
+                ui.add_space(6.0);
+                ui.checkbox(
+                    &mut self.draft.start_on,
+                    egui::RichText::new(crate::autostart::label()).font(theme::body(15.0)),
+                );
+                if self.draft.start_on {
+                    ui::field(ui, "Wait before starting", None, |ui| {
+                        let opts: Vec<(u32, String)> = crate::autostart::DELAYS
+                            .iter()
+                            .map(|&d| {
+                                let words = match d {
+                                    0 => "No wait".to_string(),
+                                    d if d < 60 => format!("{d} seconds"),
+                                    60 => "1 minute".to_string(),
+                                    d => format!("{} minutes", d / 60),
+                                };
+                                (d, words)
+                            })
+                            .collect();
+                        ui::select(ui, "start-delay", &mut self.draft.start_delay, &opts, 180.0);
+                    });
+                }
+                ui::small(
+                    ui,
+                    if self.demo {
+                        "Opens Isobar when you sign in. The demo station leaves this alone; it's set on your own station's Settings."
+                    } else {
+                        "Opens Isobar when you sign in. A wait gives the computer time to settle and join the network first. Open Isobar yourself during the wait and the delayed start leaves it at that."
                     },
                     p.ink2,
                 );
