@@ -329,7 +329,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
     <div class="meta">
       <span>For <b>Windows and Linux</b></span>
       <span>Checked against <b>Cumulus MX 5.1.5</b></span>
-      <span>Guide covers <b>Isobar 0.9.0</b> (3 December 2026)</span>
+      <span>Guide covers <b>Isobar 0.9.1</b> (3 December 2026)</span>
     </div>
   </div>
 
@@ -737,7 +737,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
     <p>Humidity goes up every night simply because the air cools, so "90% humidity" at dawn says very little. Dew point is the amount of water actually in the air, and it's what your skin notices. A 30° day with a dew point of 8 is dry heat; a 26° day with a dew point of 22 is the one where nobody sleeps.</p>
   </div>
   <h3>Indoors</h3>
-  <p>How your house holds its heat, from inside and outside temperatures recorded together. It uses MX's detailed logs (so years of it) once they're in, and Isobar's own readings until then. It needs an indoor sensor, which most console stations have.</p>
+  <p>How your house holds its heat, from inside and outside temperatures recorded together. It uses MX's detailed logs (so years of it) once they're in, and Isobar's own readings until then. It needs an indoor sensor, which most console stations have. Years without one are left out: MX logs those as 0° at 0% humidity (common in history brought over from other software), and Isobar skips any day where the inside never moved at all.</p>
   <ul>
     <li><b>Swing inside</b>: how far the inside temperature moves on a typical day, against the outside's swing.</li>
     <li><b>Steadied by</b>: how much of the outside's daily swing the house soaks up. 70% means the outside swings ten degrees and the inside three.</li>
@@ -1146,7 +1146,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <p>The day's peak gust divided by its highest average speed (MX's highest 10-minute average), for days whose highest average reached about 10 km/h (3 m/s, 6 mph, 5 knots). The typical day and each month's bar are medians, so one wild afternoon doesn't skew them.</p>
 
   <h3>Indoors</h3>
-  <p>Inside readings are paired with the outside reading nearest in time (within 15 minutes). A day counts when it has pairs in at least 20 of its hours. The swing is the day's highest less its lowest; the lag is the hours from the outside's warmest reading to the inside's, where that's under 12 hours. The overnight half-life treats the cooling as exponential (Newton's law of cooling): with the inside's lead over the night's average outside temperature d₀ at 22:00 and d₁ at 05:00, over t hours, half-life = t × ln 2 ÷ ln(d₀ ÷ d₁). Nights count only when the house started at least 2° warmer than outside and lost at least 5% of its lead. Monthly figures are medians.</p>
+  <p>Inside readings are paired with the outside reading nearest in time (within 15 minutes). A day counts when it has pairs in at least 20 of its hours. The swing is the day's highest less its lowest; the lag is the hours from the outside's warmest reading to the inside's, where that's under 12 hours. The overnight half-life treats the cooling as exponential (Newton's law of cooling): with the inside's lead over the night's average outside temperature d₀ at 22:00 and d₁ at 05:00, over t hours, half-life = t × ln 2 ÷ ln(d₀ ÷ d₁). Nights count only when the house started at least 2° warmer than outside and lost at least 5% of its lead. Log lines reading exactly 0° at 0% indoors mean no indoor sensor and are dropped, as are days when the inside reading never changed. Monthly figures are medians.</p>
 
   <h3>Climate summaries</h3>
   <ul>
@@ -1255,6 +1255,7 @@ footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--grid);
   <div class="tbl"><table>
     <thead><tr><th>Date</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td>3 Dec 2026</td><td>For Isobar 0.9.1: Indoors on Seasons leaves out years without an indoor sensor, which had pulled its figures to zero.</td></tr>
       <tr><td>3 Dec 2026</td><td>Isobar 0.9.0 released, for review before 1.0, with the three changes below.</td></tr>
       <tr><td>3 Dec 2026</td><td>For Isobar 0.9.0: Find my station; dates and the decimal mark for other countries; pictures of any chart; the year on one card; across the room; Moon and twilight and Fire danger cards on Now; should I water today and fire danger on Seasons; the tanks' week ahead; how good the forecast is here, with a correction, and air quality on Forecast; the long view on Insights; the sensor check on Health. New screenshots of Now, Health and Settings.</td></tr>
       <tr><td>3 Dec 2026</td><td>Start with Windows (or at login on Linux), with a wait; a click on the page's name folds its sections away.</td></tr>

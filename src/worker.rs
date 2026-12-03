@@ -312,6 +312,13 @@ impl Worker {
         {
             let _ = w.store.meta_set("log_step", "600");
         }
+        // Before 0.9.1, lines from a station with no indoor sensor (0° at
+        // 0%) were stored as readings. Clear them, once.
+        if w.store.meta_get("log_indoor").ok().flatten().is_none()
+            && w.store.clear_missing_indoor().is_ok()
+        {
+            let _ = w.store.meta_set("log_indoor", "1");
+        }
         w.refresh_log_summary();
         w.reload_model();
         w

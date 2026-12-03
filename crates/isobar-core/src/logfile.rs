@@ -72,16 +72,67 @@ pub fn from_api_row(row: &Value) -> Option<LogRecord> {
     for (k, (_, pos)) in LOG_METRICS.iter().enumerate() {
         values[k] = field(*pos).and_then(number);
     }
-    Some(LogRecord {
+    let mut rec = LogRecord {
         ts: ts * 1000,
         values,
-    })
+    };
+    rec.drop_missing_indoor();
+    Some(rec)
+}
+
+/// True when a line's indoor readings say there was no indoor sensor:
+/// exactly 0° at 0% humidity, as in data from stations without one (or
+/// imported from other software) that MX logs that way.
+pub fn no_indoor_sensor(intemp: Option<f64>, inhum: Option<f64>) -> bool {
+    intemp == Some(0.0) && inhum == Some(0.0)
+}
+
+impl LogRecord {
+    /// Clear the indoor readings when they say there was no indoor sensor.
+    pub fn drop_missing_indoor(&mut self) {
+        if no_indoor_sensor(self.get("intemp"), self.get("inhum")) {
+            for (k, (name, _)) in LOG_METRICS.iter().enumerate() {
+                if *name == "intemp" || *name == "inhum" {
+                    self.values[k] = None;
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A line from a station's own MX log, as the API serves it.
+    fn api_row(line: &str) -> Value {
+        let mut row = vec![json!(1)];
+        row.extend(line.split(',').map(|f| json!(f)));
+        Value::Array(row)
+    }
+
+    #[test]
+    fn leaves_out_indoor_when_there_was_no_sensor() {
+        // Imported from older software for a station with no indoor
+        // sensor: indoor 0.0° at 0%.
+        let old = from_api_row(&api_row(
+            "01/12/10 00:00,1291122000,14.4,88,12.4,3.7,5.6,100,0.0,0.0,1017.00,790.4,0.0,0,5.6,14.4,14.4,0,0,0.00,0.00,14.4,0,0.0,100,0.0,0.0",
+        ))
+        .unwrap();
+        assert_eq!(old.get("temp"), Some(14.4));
+        assert_eq!(old.get("intemp"), None);
+        assert_eq!(old.get("inhum"), None);
+        // A recent line with a real indoor sensor.
+        let new = from_api_row(&api_row(
+            "01/11/26 00:00,1793451600,12.1,89,10.3,0,3,269,0.0,2.4,1020.5,671.4,22.5,54,0,12.1,12.1,0.0,0,0.00,0.00,12.2,0,2.3,304,0.0,2.4,12.2,13.5,,",
+        ))
+        .unwrap();
+        assert_eq!(new.get("intemp"), Some(22.5));
+        assert_eq!(new.get("inhum"), Some(54.0));
+        // A real 0° indoors still counts while the humidity is read.
+        assert!(!no_indoor_sensor(Some(0.0), Some(61.0)));
+    }
 
     #[test]
     fn reads_an_api_row() {

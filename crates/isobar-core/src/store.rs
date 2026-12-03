@@ -222,6 +222,15 @@ impl Store {
         Ok(removed)
     }
 
+    /// Clear indoor readings stored before Isobar knew to leave out lines
+    /// with no indoor sensor (0° at 0%). Returns how many rows changed.
+    pub fn clear_missing_indoor(&mut self) -> Result<usize> {
+        Ok(self.conn.execute(
+            "UPDATE log SET intemp = NULL, inhum = NULL WHERE intemp = 0 AND inhum = 0",
+            [],
+        )?)
+    }
+
     /// Log readings of `metrics` from `from_ms` to `to_ms`, by metric.
     pub fn log_series(
         &self,
@@ -565,6 +574,27 @@ mod tests {
         assert_eq!(s.thin_all_log().unwrap(), 0);
         s.upsert_log(&[rec(31)]).unwrap();
         assert_eq!(s.log_extent().unwrap().0, 4);
+    }
+
+    #[test]
+    fn clears_indoor_stored_without_a_sensor() {
+        let mut s = Store::open_in_memory().unwrap();
+        let rec = |ts: i64, inside: f64, hum: f64| {
+            let mut values = [None; LOG_METRICS.len()];
+            values[0] = Some(14.0);
+            values[9] = Some(inside);
+            values[10] = Some(hum);
+            LogRecord { ts, values }
+        };
+        // As 0.9.0 stored them, straight in.
+        let tx = s.conn.transaction().unwrap();
+        insert_log(&tx, &[rec(1000, 0.0, 0.0), rec(2000, 21.4, 55.0)]).unwrap();
+        tx.commit().unwrap();
+        assert_eq!(s.clear_missing_indoor().unwrap(), 1);
+        let got = s.log_series(&["temp", "intemp", "inhum"], 0, 3000).unwrap();
+        assert_eq!(got["temp"].len(), 2);
+        assert_eq!(got["intemp"], vec![(2000, 21.4)]);
+        assert_eq!(got["inhum"], vec![(2000, 55.0)]);
     }
 
     #[test]

@@ -103,7 +103,8 @@ fn at_hour(date: NaiveDate, hour: u32) -> Option<i64> {
         .map(|d| d.timestamp_millis())
 }
 
-/// Each day with readings in at least 20 of its hours, both inside and out.
+/// Each day with readings in at least 20 of its hours, both inside and out,
+/// where the inside moved at all.
 pub fn indoor_days(inside: &[(i64, f64)], outside: &[(i64, f64)]) -> Vec<IndoorDay> {
     let all = pairs(inside, outside);
     let mut by_day: BTreeMap<NaiveDate, Vec<(i64, f64, f64)>> = BTreeMap::new();
@@ -131,6 +132,10 @@ pub fn indoor_days(inside: &[(i64, f64)], outside: &[(i64, f64)]) -> Vec<IndoorD
         let min_of = |f: fn(&(i64, f64, f64)) -> f64| ps.iter().map(f).fold(f64::MAX, f64::min);
         let in_hi = max_by(|p| p.1);
         let out_hi = max_by(|p| p.2);
+        // An inside that never moves all day is no sensor, or a stuck one.
+        if in_hi.1 - min_of(|p| p.1) <= 0.0 {
+            continue;
+        }
         out.push(IndoorDay {
             date: *date,
             in_mean: ps.iter().map(|p| p.1).sum::<f64>() / n,
@@ -256,5 +261,15 @@ mod tests {
         assert!(hl > 6.0 && hl < 12.0, "{hl}");
         assert_eq!(s.months.len(), 1);
         assert_eq!(s.months[0].month, 7);
+
+        // Years before the indoor sensor, read as a flat 0°, are left out.
+        let before = start - 400 * 86_400_000;
+        let mut flat: Vec<(i64, f64)> = (0..144).map(|k| (before + k * step, 0.0)).collect();
+        let mut out_flat: Vec<(i64, f64)> = flat.iter().map(|p| (p.0, 12.0)).collect();
+        flat.extend(&inside);
+        out_flat.extend(&outside);
+        let s2 = indoor_summary(&flat, &out_flat).unwrap();
+        assert_eq!(s2.days, 3);
+        assert_eq!(s2.in_range, s.in_range);
     }
 }
