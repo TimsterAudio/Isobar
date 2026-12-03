@@ -712,6 +712,15 @@ impl eframe::App for IsobarApp {
         if self.settings.remember_window {
             self.window.watch(&ctx);
         }
+        let pictures = self.paths.as_ref().map_or_else(
+            || {
+                dirs::picture_dir()
+                    .or_else(dirs::home_dir)
+                    .unwrap_or_default()
+            },
+            |p| p.reports.clone(),
+        );
+        crate::picture::handle(&ctx, &pictures);
         // Keep "updated 5 s ago" ticking.
         ctx.request_repaint_after(Duration::from_secs(1));
 

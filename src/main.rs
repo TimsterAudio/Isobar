@@ -14,6 +14,7 @@ mod dial;
 mod format;
 mod keychain;
 mod pdf;
+mod picture;
 mod settings;
 mod theme;
 mod tray;

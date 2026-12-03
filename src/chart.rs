@@ -291,6 +291,9 @@ impl Chart {
             Sense::hover()
         };
         let (rect, response) = ui.allocate_exact_size(vec2(width, self.height), sense);
+        if self.axes {
+            crate::ui::mark_chart(ui);
+        }
         if !ui.is_rect_visible(rect) || self.xs.is_empty() {
             return response;
         }
@@ -660,7 +663,7 @@ impl Chart {
         }
 
         // ----- hover read-out
-        if self.hover {
+        if self.hover && !crate::picture::taking(ui.ctx()) && !egui::Popup::is_any_open(ui.ctx()) {
             if let Some(pos) = response
                 .hover_pos()
                 .filter(|p| plot.expand(4.0).contains(*p))

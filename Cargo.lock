@@ -1943,6 +1943,7 @@ name = "isobar"
 version = "0.8.1"
 dependencies = [
  "ab_glyph",
+ "arboard",
  "chrono",
  "dirs",
  "eframe",
@@ -1952,6 +1953,7 @@ dependencies = [
  "keyring",
  "ksni",
  "notify-rust",
+ "png",
  "rfd",
  "serde",
  "serde_json",

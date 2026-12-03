@@ -14,6 +14,29 @@ pub fn pal(ui: &Ui) -> Palette {
 
 /// A sheet of paper on the desk: the frame round each chart and table.
 pub fn panel<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    // A panel holding a chart offers to copy or save a picture of itself.
+    let key = egui::Id::new("panel-has-chart");
+    ui.data_mut(|d| d.insert_temp(key, false));
+    let shown = panel_frame(ui, add);
+    if ui.data(|d| d.get_temp::<bool>(key).unwrap_or(false)) {
+        crate::picture::menu(ui, &shown.response);
+    }
+    shown.inner
+}
+
+/// A panel that always offers a picture of itself.
+pub fn picture_panel<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> (R, egui::Rect) {
+    let shown = panel_frame(ui, add);
+    crate::picture::menu(ui, &shown.response);
+    (shown.inner, shown.response.rect)
+}
+
+/// Tell the panel being drawn that it holds a chart.
+pub fn mark_chart(ui: &Ui) {
+    ui.data_mut(|d| d.insert_temp(egui::Id::new("panel-has-chart"), true));
+}
+
+fn panel_frame<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
     let p = pal(ui);
     Frame::new()
         .fill(p.sheet)
@@ -30,7 +53,6 @@ pub fn panel<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
             ui.spacing_mut().item_spacing.y = 12.0;
             add(ui)
         })
-        .inner
 }
 
 pub fn h1(ui: &mut Ui, text: &str) {

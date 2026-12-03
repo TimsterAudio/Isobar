@@ -10,9 +10,10 @@ use eframe::egui::{self, Ui};
 use isobar_core::reports::{self as rp, ReportContext};
 
 use crate::app::{Route, Snapshot};
+use crate::chart::{Chart, Series, XAxis};
 use crate::format::{self, num, MONTHS_LONG};
 use crate::settings::Settings;
-use crate::theme::{self, Palette};
+use crate::theme::{self, alpha, Palette};
 use crate::ui::{self, Kind, Stat};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -21,15 +22,17 @@ enum Report {
     Year,
     Review,
     Almanac,
+    Card,
     Export,
 }
 
 impl Report {
-    const ALL: [Report; 5] = [
+    const ALL: [Report; 6] = [
         Report::Month,
         Report::Year,
         Report::Review,
         Report::Almanac,
+        Report::Card,
         Report::Export,
     ];
 
@@ -39,6 +42,7 @@ impl Report {
             Report::Year => "Yearly climate summary",
             Report::Review => "Month in review",
             Report::Almanac => "Almanac",
+            Report::Card => "The year on one card",
             Report::Export => "Daily history (CSV)",
         }
     }
@@ -49,6 +53,7 @@ impl Report {
             Report::Year => "The NOAA-style year: a line a month for temperature, rain and wind, with departures from normal, extremes and their dates, and the count of hot, frosty and wet days.",
             Report::Review => "One page for the month: the headline figures against normal, charts of temperature and rain, the wind rose, records broken and notable days, and a day-by-day table. Made to print on one or two sheets.",
             Report::Almanac => "The year in review: how warm and wet it was against normal and how it ranks, month by month, station records set, firsts and lasts (frosts and hot days) against their usual dates, the longest spells, and the tank year if you've set up tanks.",
+            Report::Card => "The year's headline figures on one card, sized to share: how warm and wet it was against normal, the hottest and coldest days, the strongest gust, the months in a chart and any records set. Copy it or save it as a picture with the buttons below, or right-click the card.",
             Report::Export => "Every day's figures for the dates you choose, a row a day, to open in Excel, LibreOffice or any spreadsheet: highs and lows with their times, rain, wind, pressure, humidity, dew point, feels like, sunshine, solar, UV and degree days, each column headed with its unit.",
         }
     }
@@ -190,7 +195,7 @@ impl Reports {
                 MONTHS_LONG[self.month as usize - 1],
                 self.year
             ),
-            Report::Almanac => format!("{} almanac", self.year),
+            Report::Almanac | Report::Card => format!("{} almanac", self.year),
             Report::Export => match self.export {
                 Some((a, b)) => format!(
                     "Daily history {} to {}",
@@ -211,7 +216,7 @@ impl Reports {
     ) -> Option<(String, Option<String>)> {
         let days = snap.days.as_slice();
         match self.report {
-            Report::Almanac => {
+            Report::Almanac | Report::Card => {
                 let key: AlmanacKey = (
                     self.year,
                     snap.days_version,
@@ -298,7 +303,7 @@ impl Reports {
             }
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
-                if !matches!(self.report, Report::Year | Report::Almanac) {
+                if !matches!(self.report, Report::Year | Report::Almanac | Report::Card) {
                     ui::small(ui, "Month", p.ink2);
                     let months: Vec<(u32, String)> = (1..=12)
                         .map(|m| (m, MONTHS_LONG[m as usize - 1].to_string()))
@@ -336,6 +341,11 @@ impl Reports {
             });
             return;
         };
+
+        if self.report == Report::Card {
+            self.card(ui, snap, &cx);
+            return;
+        }
 
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
@@ -604,6 +614,209 @@ impl Reports {
             "The full page adds charts and a table month by month, the longest spells and the tank year. Open it in the browser to see it.",
             p.ink2,
         );
+    }
+
+    /// The year on one card, to copy or save as a picture.
+    fn card(&mut self, ui: &mut Ui, snap: &Snapshot, cx: &ReportContext) {
+        use isobar_core::almanac::rank_words;
+        let p = Palette::of(ui.ctx());
+        let Some((_, made)) = self.almanac.as_ref() else {
+            return;
+        };
+        let a = made.0.clone();
+        let u = &cx.units;
+        let x = &a.noaa.totals;
+        let card_rect = egui::Id::new("year-card-rect");
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            let rect: Option<egui::Rect> = ui.data(|d| d.get_temp(card_rect));
+            if ui::button(ui, "Copy picture", Kind::Primary).clicked() {
+                if let Some(r) = rect {
+                    crate::picture::request(ui.ctx(), r, crate::picture::Act::Copy);
+                }
+            }
+            if ui::button(ui, "Save picture…", Kind::Secondary).clicked() {
+                if let Some(r) = rect {
+                    crate::picture::request(ui.ctx(), r, crate::picture::Act::Save);
+                }
+            }
+        });
+        let width = ui.available_width().min(980.0);
+        let ((), rect) = ui
+            .allocate_ui(egui::vec2(width, f32::INFINITY), |ui| {
+                ui::picture_panel(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "{}{}",
+                                a.year,
+                                if a.partial { " so far" } else { "" }
+                            ))
+                            .font(theme::display(40.0))
+                            .color(p.trace),
+                        );
+                        ui.add_space(12.0);
+                        ui.vertical(|ui| {
+                            ui.add_space(6.0);
+                            ui::text(ui, &cx.station, theme::semi(18.0), p.ink);
+                            let span = if a.partial {
+                                format!("1 January to {}", format::nice_date(a.last))
+                            } else {
+                                "The whole year".to_string()
+                            };
+                            ui::small(ui, span, p.ink2);
+                        });
+                    });
+                    let temp = match (a.anomaly, a.warm_rank) {
+                        (Some(d), Some(r)) => format!(
+                            "{} against normal, {}",
+                            format::signed(Some(d), 1),
+                            rank_words(r, "warmest", "coolest")
+                        ),
+                        (Some(d), None) => format!("{} against normal", format::signed(Some(d), 1)),
+                        _ => String::new(),
+                    };
+                    let rain = match (a.normal_rain.filter(|n| *n > 0.0), a.wet_rank) {
+                        (Some(n), Some(r)) => format!(
+                            "{:.0}% of normal, {}",
+                            x.rain / n * 100.0,
+                            rank_words(r, "wettest", "driest")
+                        ),
+                        (Some(n), None) => format!("{:.0}% of normal", x.rain / n * 100.0),
+                        _ => String::new(),
+                    };
+                    let when =
+                        |d: Option<chrono::NaiveDate>| d.map_or(String::new(), format::nice_date);
+                    ui::stats(
+                        ui,
+                        &[
+                            Stat::new(
+                                "Mean temperature",
+                                format!("{}{}", num(x.mean, 1), u.temp),
+                                p.ink,
+                            )
+                            .detail(temp, p.ink2),
+                            Stat::new(
+                                "Rain",
+                                format!("{} {}", num(Some(x.rain), 0), u.rain),
+                                p.rain,
+                            )
+                            .detail(rain, p.ink2),
+                            Stat::new(
+                                "Hottest day",
+                                x.high.map_or("–".into(), |h| {
+                                    format!("{}{}", num(Some(h.0), 1), u.temp)
+                                }),
+                                p.heat,
+                            )
+                            .detail(when(x.high.map(|h| h.1)), p.ink2),
+                            Stat::new(
+                                "Coldest night",
+                                x.low.map_or("–".into(), |l| {
+                                    format!("{}{}", num(Some(l.0), 1), u.temp)
+                                }),
+                                p.cold,
+                            )
+                            .detail(when(x.low.map(|l| l.1)), p.ink2),
+                            Stat::new(
+                                "Wettest day",
+                                x.max_rain.map_or("–".into(), |r| {
+                                    format!("{} {}", num(Some(r.0), 1), u.rain)
+                                }),
+                                p.rain,
+                            )
+                            .detail(when(x.max_rain.map(|r| r.1)), p.ink2),
+                            Stat::new("Rain days", x.rain_days[0].to_string(), p.ink)
+                                .detail(format!("of {} days on record", x.days), p.ink2),
+                            Stat::new(
+                                "Strongest gust",
+                                x.gust.map_or("–".into(), |g| {
+                                    format!("{} {}", num(Some(g.0), 0), u.wind)
+                                }),
+                                p.wind,
+                            )
+                            .detail(when(x.gust.map(|g| g.1)), p.ink2),
+                            Stat::new(
+                                "Hot days, frosty nights",
+                                format!("{}, {}", x.max_hot, x.min_freezing),
+                                p.ink,
+                            )
+                            .detail(
+                                format!(
+                                    "Highs of {}{} and over, lows {}{} and under",
+                                    num(Some(a.noaa.thresholds.hot), 0),
+                                    u.temp,
+                                    num(Some(a.noaa.thresholds.freezing), 0),
+                                    u.temp
+                                ),
+                                p.ink2,
+                            ),
+                        ],
+                    );
+                    let mut hi = vec![None; 12];
+                    let mut lo = vec![None; 12];
+                    let mut wet = vec![None; 12];
+                    for (m, t) in &a.noaa.months {
+                        let i = *m as usize - 1;
+                        hi[i] = t.mean_max;
+                        lo[i] = t.mean_min;
+                        wet[i] = Some(t.rain);
+                    }
+                    let xs: Vec<f64> = (0..12).map(|m| m as f64).collect();
+                    Chart::new(
+                        ("year-card", a.year),
+                        190.0,
+                        xs,
+                        XAxis::Index {
+                            splits: Some((0..12).map(|m| m as f64).collect()),
+                            label: Box::new(|x| {
+                                format::MONTHS[(x.round() as usize).min(11)].to_string()
+                            }),
+                        },
+                    )
+                    .series(
+                        Series::line("Rain", wet, alpha(p.rain, 0.55))
+                            .bars()
+                            .right()
+                            .unit(format!(" {}", u.rain), 0),
+                    )
+                    .series(Series::line("Average high", hi, p.heat).unit(u.temp.clone(), 1))
+                    .series(Series::line("Average low", lo, p.cold).unit(u.temp.clone(), 1))
+                    .title(|x| format::MONTHS_LONG[(x.round() as usize).min(11)].to_string())
+                    .show(ui);
+                    ui.horizontal(|ui| {
+                        ui::key(ui, "Average high", p.heat, ui::KeyMark::Line);
+                        ui::key(ui, "Average low", p.cold, ui::KeyMark::Line);
+                        ui::key(
+                            ui,
+                            &format!("Rain ({})", u.rain),
+                            p.rain,
+                            ui::KeyMark::Square,
+                        );
+                    });
+                    for rec in a.records.iter().take(3) {
+                        ui::text(ui, rec, theme::semi(14.0), p.ink);
+                    }
+                    if a.records.len() > 3 {
+                        ui::small(
+                            ui,
+                            format!("And {} more records.", a.records.len() - 3),
+                            p.ink2,
+                        );
+                    }
+                    ui::small(
+                        ui,
+                        format!(
+                    "Isobar, from {}'s own readings. Normals are the station's other years.",
+                    cx.station
+                ),
+                        p.ink2,
+                    );
+                    let _ = snap;
+                })
+            })
+            .inner;
+        ui.data_mut(|d| d.insert_temp(card_rect, rect));
     }
 
     fn review_preview(&self, ui: &mut Ui, snap: &Snapshot, cx: &ReportContext) {
