@@ -1323,16 +1323,24 @@ impl Now {
                 }
             }
         }
-        ui.horizontal(|ui| {
+        // The key wraps, and a note goes on its own line, so a long one
+        // can't widen the panel past the window.
+        ui.horizontal_wrapped(|ui| {
             ui.add_space(4.0);
             ui.spacing_mut().item_spacing.x = 16.0;
             for (label, color, mark) in &keys {
                 ui::key(ui, label, *color, *mark);
             }
-            if let Some(n) = &note {
-                ui::small(ui, n, p.ink2);
-            }
         });
+        if let Some(n) = &note {
+            ui.horizontal(|ui| {
+                ui.add_space(4.0);
+                ui.add(
+                    egui::Label::new(egui::RichText::new(n).font(theme::body(13.0)).color(p.ink2))
+                        .wrap(),
+                );
+            });
+        }
     }
 
     fn title(ui: &mut Ui, s: &str) -> egui::Response {

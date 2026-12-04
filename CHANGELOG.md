@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.9.2 – 2026-12-04
+
+- **The Fire danger chart on Now ran off the right of the window.** Its note about the bands sat on one unwrapped line beside the key; the key now wraps, and a chart's note goes on its own line, wrapped to the panel.
+
 ## 0.9.1 – 2026-12-03
 
 - **Indoors on Seasons showed a swing inside of 0°** and an inside of about 5° for stations whose older history had no indoor sensor. MX logs those years as 0° at 0% indoors (here, years brought over from Weather Display), and Isobar took them as readings. Log lines with indoor 0° at 0% now carry no indoor reading; those already stored are cleared once at startup (meta `log_indoor`), and a day whose inside never moves is left out of the analysis.
