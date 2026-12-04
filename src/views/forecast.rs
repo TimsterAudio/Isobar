@@ -84,6 +84,8 @@ fn week(
 ) {
     let p = Palette::of(ui.ctx());
     let state = worker.shared.lock().unwrap().forecast.clone();
+    // The forecast as shown, for the next 48 hours' panel.
+    let mut shown: Option<Forecast> = None;
     ui::panel(ui, |ui| {
         ui.horizontal(|ui| {
             ui::h2(ui, "The week ahead");
@@ -170,13 +172,31 @@ fn week(
             );
         }
         days(ui, snap, f, &p);
-        hours(ui, snap, f, &p);
         ui::small(
             ui,
             "Weather forecast by Open-Meteo.com, under CC BY 4.0.",
             p.ink2,
         );
+        shown = Some(f.clone());
     });
+    // Hour by hour in a panel of its own, so it doesn't look lined up with
+    // the seven days above.
+    if let Some(f) = shown.filter(|f| {
+        f.hours
+            .iter()
+            .filter(|h| h.ts >= snap.now_ms - 3_600_000)
+            .count()
+            >= 2
+    }) {
+        ui::panel(ui, |ui| {
+            ui::h2(ui, "The next 48 hours");
+            ui::muted(
+                ui,
+                "Hour by hour: the temperature, and the chance of rain in each hour.",
+            );
+            hours(ui, snap, &f, &p);
+        });
+    }
 }
 
 fn days(ui: &mut Ui, snap: &Snapshot, f: &Forecast, p: &Palette) {
@@ -295,7 +315,7 @@ fn hours(ui: &mut Ui, snap: &Snapshot, f: &Forecast, p: &Palette) {
         .show(ui);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 16.0;
-        ui::key(ui, "Temperature, the next 48 hours", p.trace, KeyMark::Line);
+        ui::key(ui, "Temperature", p.trace, KeyMark::Line);
         ui::key(ui, "Chance of rain (%, right)", p.rain, KeyMark::Square);
     });
 }

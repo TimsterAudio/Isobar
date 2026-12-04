@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.3 – 2026-12-04
+
+- **Now's big chart keeps its height.** A chart with a note under it (Fire danger, and the daily figures that stand in for detailed readings) now gives the note's room up from the chart, so the tiles below don't move when a card is picked.
+- **No flash on Pressure.** Charts that open on more than a day (Pressure starts at 3 days) showed the daily stand-in for a moment while the detailed readings were being fetched; they now wait for them.
+- **The next 48 hours on Forecast has a panel of its own,** with a heading, so it no longer looks lined up with the seven days above.
+
 ## 0.9.2 – 2026-12-04
 
 - **The Fire danger chart on Now ran off the right of the window.** Its note about the bands sat on one unwrapped line beside the key; the key now wraps, and a chart's note goes on its own line, wrapped to the panel.

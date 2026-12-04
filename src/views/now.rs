@@ -875,6 +875,16 @@ impl Now {
             (xs, a, b)
         };
         let mut note: Option<String> = None;
+        // A chart with a note under it gives up the note's room, so the
+        // panel stays the same height whichever card is shown.
+        let less_note = |ui: &Ui, n: &str| -> f32 {
+            let w = (ui.available_width() - 4.0).max(100.0);
+            let h = ui
+                .fonts_mut(|f| f.layout(n.to_string(), theme::body(13.0), p.ink2, w))
+                .size()
+                .y;
+            height - h - ui.spacing().item_spacing.y
+        };
         let mut keys: Vec<(String, egui::Color32, ui::KeyMark)> = Vec::new();
         let gap = |n: usize| GAP_SECS.max(3.0 * span_secs / n.max(1) as f64);
         match focus {
@@ -996,30 +1006,32 @@ impl Now {
                         .iter()
                         .map(|d| chart::day_ts(d.date) + 12.0 * 3600.0)
                         .collect();
-                    let mut c = Chart::new(("detail-fire", hours), height, xs.clone(), XAxis::Time)
-                        .series(
-                            Series::line(
-                                "Fire danger",
-                                rows.iter().map(|d| d.ffdi).collect(),
-                                p.heat,
-                            )
+                    let n = "Dashed lines mark the High (12), Very high (25), Severe (50), Extreme (75) and Catastrophic (100) bands. Indicative only.";
+                    let mut c = Chart::new(
+                        ("detail-fire", hours),
+                        less_note(ui, n),
+                        xs.clone(),
+                        XAxis::Time,
+                    )
+                    .series(
+                        Series::line("Fire danger", rows.iter().map(|d| d.ffdi).collect(), p.heat)
                             .bars()
                             .unit("", 0),
+                    )
+                    .series(
+                        Series::line(
+                            "Drought factor",
+                            rows.iter().map(|d| Some(d.drought)).collect(),
+                            p.ink2,
                         )
-                        .series(
-                            Series::line(
-                                "Drought factor",
-                                rows.iter().map(|d| Some(d.drought)).collect(),
-                                p.ink2,
-                            )
-                            .right()
-                            .width(1.5)
-                            .no_points()
-                            .unit("", 1),
-                        )
-                        .left_from_zero()
-                        .right_span(0.0, 10.0)
-                        .title(|x| format::nice_date(chart::ts_day(x)));
+                        .right()
+                        .width(1.5)
+                        .no_points()
+                        .unit("", 1),
+                    )
+                    .left_from_zero()
+                    .right_span(0.0, 10.0)
+                    .title(|x| format::nice_date(chart::ts_day(x)));
                     let top = rows.iter().filter_map(|d| d.ffdi).fold(0.0, f64::max);
                     for (name, at) in fire::BANDS.iter().skip(1) {
                         if *at <= top * 1.2 + 5.0 {
@@ -1043,10 +1055,7 @@ impl Now {
                         p.ink2,
                         ui::KeyMark::Line,
                     ));
-                    note = Some(
-                        "Dashed lines mark the High (12), Very high (25), Severe (50), Extreme (75) and Catastrophic (100) bands. Indicative only."
-                            .into(),
-                    );
+                    note = Some(n.into());
                 }
             }
             _ => {
@@ -1054,7 +1063,9 @@ impl Now {
                 let (a_key, b_key) = (metrics[0], metrics.get(1).copied());
                 let mut a = pts(a_key);
                 a.retain(|q| q.0 >= from);
-                let fallback = hours > 24 && covered(&a) < 0.5;
+                // Only once the worker has answered: while it's still fetching, the
+                // daily stand-in would show for a moment and then vanish.
+                let fallback = hours > 24 && data.is_some() && covered(&a) < 0.5;
                 let (label_a, color_a, unit_a, label_b, color_b, unit_b, dashed_b): (
                     String,
                     egui::Color32,
@@ -1151,9 +1162,14 @@ impl Now {
                     };
                     if let Some((hi, lo, what)) = pair {
                         let (xs, h, l) = daily(hi, lo);
+                        let n: &str = if snap.demo {
+                            "Daily figures: the demo station only has a day of detailed readings."
+                        } else {
+                            "Daily figures for now. The detailed readings fill in once Isobar has fetched MX's log files (see Health)."
+                        };
                         let daily_chart = Chart::new(
                             ("detail-daily", focus.map(|c| c.id()), hours),
-                            height,
+                            less_note(ui, n),
                             xs,
                             XAxis::Time,
                         )
@@ -1203,12 +1219,7 @@ impl Now {
                                 ui::KeyMark::Square,
                             ));
                         }
-                        note = Some(if snap.demo {
-                            "Daily figures: the demo station only has a day of detailed readings."
-                                .into()
-                        } else {
-                            "Daily figures for now. The detailed readings fill in once Isobar has fetched MX's log files (see Health).".into()
-                        });
+                        note = Some(n.into());
                     }
                 } else if a.len() > 1 {
                     let xs: Vec<f64> = a.iter().map(|q| q.0 as f64 / 1000.0).collect();
@@ -1333,13 +1344,19 @@ impl Now {
             }
         });
         if let Some(n) = &note {
-            ui.horizontal(|ui| {
-                ui.add_space(4.0);
-                ui.add(
-                    egui::Label::new(egui::RichText::new(n).font(theme::body(13.0)).color(p.ink2))
+            egui::Frame::new()
+                .inner_margin(egui::Margin {
+                    left: 4,
+                    ..Default::default()
+                })
+                .show(ui, |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(n).font(theme::body(13.0)).color(p.ink2),
+                        )
                         .wrap(),
-                );
-            });
+                    );
+                });
         }
     }
 
